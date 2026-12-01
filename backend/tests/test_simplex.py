@@ -12,11 +12,6 @@ from tests.test_models import EXAMPLES
 
 F = Fraction
 
-# Casos especiales que se agregan en HU-04.
-SPECIAL = {"multiples", "infactible", "no-acotado", "ciclado-beale"}
-REGULAR = [e for e in EXAMPLES if e["id"] not in SPECIAL]
-
-
 def solve(problem):
     return run_simplex(build_standard_form(Problem.model_validate(problem)))
 
@@ -34,20 +29,34 @@ def make_tableau(row0, rows, rhs, basis):
 # ---------------------------------------------------------------- ejemplos
 
 
-@pytest.mark.parametrize("example", REGULAR, ids=[e["id"] for e in REGULAR])
+@pytest.mark.parametrize("example", EXAMPLES, ids=[e["id"] for e in EXAMPLES])
 def test_matches_stored_iterations(example):
     run = solve(example["problem"])
     actual = [i.model_dump(by_alias=True, exclude_unset=True) for i in run.iterations]
     assert actual == example["response"]["iterations"]
 
 
-@pytest.mark.parametrize("example", REGULAR, ids=[e["id"] for e in REGULAR])
-def test_final_tableau_is_the_last_iteration(example):
+OPTIMAL = [e for e in EXAMPLES if e["response"]["status"] == "optimal"]
+
+
+@pytest.mark.parametrize("example", OPTIMAL, ids=[e["id"] for e in OPTIMAL])
+def test_final_tableau_has_the_optimal_z(example):
     run = solve(example["problem"])
-    names = [v.name for v in run.form.variables]
-    assert [names[j] for j in run.final.basis] == example["response"]["iterations"][-1]["basis"]
     z = -run.final.row0_rhs if run.form.min_to_max else run.final.row0_rhs
     assert z == F(example["response"]["solution"]["z"])
+
+
+@pytest.mark.parametrize("example", EXAMPLES, ids=[e["id"] for e in EXAMPLES])
+def test_matches_stored_indicators(example):
+    run = solve(example["problem"])
+    expected = example["response"]
+    assert run.status == expected["status"]
+    assert run.multiple_optima == expected["multipleOptima"]
+    assert run.degenerate == expected["degenerate"]
+    assert run.degenerate_iterations == expected["degenerateIterations"]
+    assert run.cycle_detected_at == expected["cycleDetectedAt"]
+    assert (run.alternate is None) == (expected["alternateSolution"] is None)
+    assert run.optimal_ray == expected["optimalRay"]
 
 
 # ---------------------------------------------------------------- variable que entra
@@ -128,3 +137,97 @@ def test_pivot_does_not_change_the_original():
     tableau = make_tableau([-1, 0], [[2, 1]], [8], [1])
     pivot(tableau, 0, 0)
     assert tableau == make_tableau([-1, 0], [[2, 1]], [8], [1])
+
+
+# ---------------------------------------------------------------- casos especiales
+
+
+def problem(sense, objective, *constraints):
+    return {
+        "sense": sense,
+        "objective": objective,
+        "constraints": [{"coefficients": a, "relation": r, "rhs": b} for a, r, b in constraints],
+    }
+
+
+def decision_values(run, tableau):
+    value = dict(zip(tableau.basis, tableau.rhs))
+    return [value.get(j, 0) for j, v in enumerate(run.form.variables) if v.kind == "decision"]
+
+
+def test_infeasible_lists_only_positive_artificials():
+    # R1 queda positiva; R2 queda básica con valor 0 y no se lista.
+    run = solve(problem("max", [1, 1], ([1, 0], "=", 5), ([0, 1], "=", 0), ([1, 0], "<=", 3)))
+    assert run.status == "infeasible"
+    assert run.iterations[-1].decision.artificials == ["R1"]
+    assert run.degenerate is False
+
+
+def test_infeasible_wins_over_unbounded_direction():
+    """x2 podría crecer sin límite, pero ninguna solución cumple x1 >= 5 y x1 <= 3."""
+    run = solve(problem("max", [0, 1], ([1, 0], ">=", 5), ([1, 0], "<=", 3)))
+    assert run.status == "infeasible"
+
+
+def test_unbounded_after_removing_artificials():
+    run = solve(problem("max", [1, 1], ([1, -1], ">=", 2)))
+    decision = run.iterations[-1].decision
+    assert run.status == "unbounded"
+    assert decision.type == "unbounded"
+    assert run.final.rhs and all(row.ratio is None for row in run.iterations[-1].tableau.rows)
+    assert run.multiple_optima is False
+
+
+def test_unbounded_min():
+    assert solve(problem("min", [-1, 0], ([0, 1], "<=", 4))).status == "unbounded"
+
+
+def test_multiple_optima_give_two_points_with_the_same_z():
+    run = solve(problem("max", [1, 1], ([1, 1], "<=", 4), ([1, 0], "<=", 3)))
+    first, second = decision_values(run, run.final), decision_values(run, run.alternate)
+    assert first != second
+    assert sum(first) == sum(second) == 4
+    assert [i.phase for i in run.iterations][-2:] == ["main", "alternate"]
+
+
+def test_optimal_ray():
+    run = solve(problem("max", [1, 0], ([1, 0], "<=", 4)))
+    assert run.status == "optimal"
+    assert run.multiple_optima is True
+    assert run.alternate is None
+    assert run.optimal_ray == [0, 1]
+    assert run.iterations[-1].decision.alternate_entering == "x2"
+
+
+def test_degenerate_zero_cost_is_not_a_multiple_optimum():
+    """En el óptimo hay un costo reducido 0, pero el único punto factible es (0, 0)."""
+    run = solve(problem("max", [1, 0], ([1, 1], "<=", 0)))
+    assert run.status == "optimal"
+    assert run.degenerate is True
+    assert run.multiple_optima is False
+    assert run.iterations[-1].decision.type == "optimal"
+
+
+def test_alternate_found_after_degenerate_pivots():
+    """El primer pivote alterno no mueve el punto; el segundo llega a otro óptimo."""
+    run = solve(problem("max", [0, 0], ([1, -1], "<=", 0), ([1, 0], "<=", 3), ([0, 1], "<=", 5)))
+    assert decision_values(run, run.final) != decision_values(run, run.alternate)
+    assert [i.decision.type for i in run.iterations] == [
+        "alternate-pivot",
+        "alternate-pivot",
+        "alternate-optimal",
+    ]
+    assert [i.phase for i in run.iterations] == ["main", "alternate", "alternate"]
+
+
+def test_artificial_at_zero_in_the_optimal_basis():
+    """Igualdad repetida: una artificial sobra y queda básica con valor 0."""
+    run = solve(problem("max", [1, 2], ([1, 1], "=", 4), ([2, 2], "=", 8)))
+    assert run.status == "optimal"
+    assert run.degenerate is True
+    assert run.final.row0_rhs == 8
+
+
+def test_bland_takes_the_first_negative():
+    tableau = make_tableau([-1, -5, 0], [[1, 1, 1]], [4], [2])
+    assert choose_entering(tableau, "bland").column == 0
