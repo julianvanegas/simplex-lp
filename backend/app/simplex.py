@@ -13,21 +13,26 @@ from fractions import Fraction
 from typing import Literal
 
 from .models import (
+    ConstraintResult,
     Decision,
     EliminateOperation,
     InfeasibleDecision,
     Iteration,
     OptimalDecision,
     PivotDecision,
+    Problem,
+    Relation,
     RowOperation,
     ScaleOperation,
+    Solution,
     Tableau as TableauModel,
     TableauObjectiveRow,
     TableauRow,
     UnboundedDecision,
+    VariableValue,
 )
-from .rational import BigM, to_text
-from .standard_form import AugmentedForm, Variable
+from .rational import BigM, to_fraction, to_text
+from .standard_form import AugmentedForm, Variable, build_standard_form
 
 Rule = Literal["dantzig", "bland"]
 
@@ -101,6 +106,31 @@ class SimplexRun:
     @property
     def multiple_optima(self) -> bool:
         return self.alternate is not None or self.optimal_ray is not None
+
+
+@dataclass(frozen=True)
+class BigMResult:
+    """Resultado del motor: soluciones listas para el contrato y estado final en `run`.
+
+    La sensibilidad y el simplex revisado usan `run.form` (forma estándar y
+    variables) y `run.final` (tablero final y base), que son números exactos.
+    """
+
+    run: SimplexRun
+    solution: Solution | None
+    alternate_solution: Solution | None
+
+
+def solve_big_m(problem: Problem) -> BigMResult:
+    """Resuelve el problema por el método de la Gran M."""
+    run = run_simplex(build_standard_form(problem))
+    return BigMResult(
+        run=run,
+        solution=build_solution(problem, run.form, run.final) if run.status == "optimal" else None,
+        alternate_solution=(
+            build_solution(problem, run.form, run.alternate) if run.alternate is not None else None
+        ),
+    )
 
 
 def run_simplex(form: AugmentedForm) -> SimplexRun:
@@ -353,6 +383,54 @@ def pivot(tableau: Tableau, row: int, column: int) -> tuple[Tableau, list[RowOpe
 
 def _eliminate(target: int, source: int, factor: BigM) -> EliminateOperation:
     return EliminateOperation(kind="eliminate", target=target, source=source, factor=factor.to_model())
+
+
+# ---------------------------------------------------------------- solución
+
+RESULT_KIND: dict[Relation, Literal["holgura", "exceso", "igualdad"]] = {
+    "<=": "holgura",
+    ">=": "exceso",
+    "=": "igualdad",
+}
+
+
+def build_solution(problem: Problem, form: AugmentedForm, tableau: Tableau) -> Solution:
+    """Lee la solución del tablero y la evalúa en el problema original.
+
+    Z y los lados izquierdos se calculan con los datos que escribió el usuario, no
+    con la forma estándar. Así Z queda con su signo aunque sea Min, y la holgura o
+    el exceso corresponden a la relación original aunque el lado derecho fuera negativo.
+    """
+    basic_values = dict(zip(tableau.basis, tableau.rhs))
+    # Las variables de decisión son las primeras columnas; las no básicas valen 0.
+    values = [basic_values.get(j, Fraction(0)) for j in range(len(problem.objective))]
+
+    constraints = []
+    for index, constraint in enumerate(problem.constraints, start=1):
+        lhs = _evaluate(constraint.coefficients, values)
+        rhs = to_fraction(constraint.rhs)
+        constraints.append(
+            ConstraintResult(
+                index=index,
+                lhs=to_text(lhs),
+                relation=constraint.relation,
+                rhs=to_text(rhs),
+                kind=RESULT_KIND[constraint.relation],
+                amount=to_text(lhs - rhs if constraint.relation == ">=" else rhs - lhs),
+            )
+        )
+    return Solution(
+        variables=[
+            VariableValue(name=variable.name, value=to_text(value))
+            for variable, value in zip(form.variables, values)
+        ],
+        z=to_text(_evaluate(problem.objective, values)),
+        constraints=constraints,
+    )
+
+
+def _evaluate(coefficients: list[float], values: list[Fraction]) -> Fraction:
+    return sum((to_fraction(a) * x for a, x in zip(coefficients, values)), Fraction(0))
 
 
 # ---------------------------------------------------------------- salida al contrato
