@@ -6,7 +6,7 @@ import pytest
 
 from app.models import Problem
 from app.rational import BigM
-from app.simplex import Tableau, choose_entering, choose_leaving, pivot, run_simplex
+from app.simplex import Tableau, choose_entering, choose_leaving, pivot, run_simplex, solve_big_m
 from app.standard_form import build_standard_form
 from tests.test_models import EXAMPLES
 
@@ -231,3 +231,51 @@ def test_artificial_at_zero_in_the_optimal_basis():
 def test_bland_takes_the_first_negative():
     tableau = make_tableau([-1, -5, 0], [[1, 1, 1]], [4], [2])
     assert choose_entering(tableau, "bland").column == 0
+
+
+# ---------------------------------------------------------------- solución
+
+
+def dump(solution):
+    return None if solution is None else solution.model_dump(by_alias=True)
+
+
+@pytest.mark.parametrize("example", EXAMPLES, ids=[e["id"] for e in EXAMPLES])
+def test_matches_stored_solutions(example):
+    result = solve_big_m(Problem.model_validate(example["problem"]))
+    assert dump(result.solution) == example["response"]["solution"]
+    assert dump(result.alternate_solution) == example["response"]["alternateSolution"]
+
+
+def test_min_reports_the_original_z():
+    result = solve_big_m(Problem.model_validate(problem("min", [2, 3], ([1, 1], ">=", 4))))
+    assert result.solution.z == "8"
+
+
+def test_negative_rhs_keeps_the_original_constraint():
+    """−x1 >= −6 se reporta como la escribió el usuario, no como x1 <= 6."""
+    result = solve_big_m(Problem.model_validate(problem("max", [1], ([-1], ">=", -6), ([1], "<=", 4))))
+    first = result.solution.constraints[0]
+    assert (first.lhs, first.relation, first.rhs) == ("-4", ">=", "-6")
+    assert (first.kind, first.amount) == ("exceso", "2")
+
+
+def test_solution_is_exact():
+    result = solve_big_m(Problem.model_validate(problem("max", [0.1, 0.2], ([0.3, 0.7], "<=", 0.1))))
+    assert [v.value for v in result.solution.variables] == ["1/3", "0"]
+    assert result.solution.z == "1/30"
+    assert result.solution.constraints[0].amount == "0"
+
+
+@pytest.mark.parametrize(
+    "unsolvable",
+    [
+        problem("max", [1], ([1], ">=", 5), ([1], "<=", 3)),
+        problem("max", [1], ([1], ">=", 5)),
+    ],
+    ids=["infeasible", "unbounded"],
+)
+def test_without_optimum_there_is_no_solution(unsolvable):
+    result = solve_big_m(Problem.model_validate(unsolvable))
+    assert result.solution is None
+    assert result.alternate_solution is None
