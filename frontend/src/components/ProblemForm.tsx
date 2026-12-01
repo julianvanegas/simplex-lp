@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useRef, type ChangeEvent } from "react";
+import { Fragment, useRef, type ChangeEvent, type CSSProperties } from "react";
 import type { Relation, Sense } from "@/lib/contract";
 import { examples } from "@/lib/solverClient";
 import { MAX_DIMENSION, type ProblemDraft, type ValidationIssue } from "@/lib/validation";
+import { InfoTip } from "./InfoTip";
 import { RELATION_SYMBOL, Variable } from "./Math";
-import type { SolveMode } from "./ResultsPanel";
+import { MoreMenu } from "./MoreMenu";
 
 interface ProblemFormProps {
   draft: ProblemDraft;
@@ -13,8 +14,6 @@ interface ProblemFormProps {
   issues: ValidationIssue[];
   showIssues: boolean;
   loading: boolean;
-  mode: SolveMode;
-  onModeChange: (mode: SolveMode) => void;
   fileError: string | null;
   onSaveFile: () => void;
   onOpenFile: (text: string) => void;
@@ -32,8 +31,6 @@ export function ProblemForm({
   issues,
   showIssues,
   loading,
-  mode,
-  onModeChange,
   fileError,
   onSaveFile,
   onOpenFile,
@@ -93,17 +90,28 @@ export function ProblemForm({
       }}
     >
       <div className="model-controls">
-        <label className="field field-wide">
-          <span>Ejemplo guardado</span>
-          <select value={exampleId} onChange={(event) => onExampleChange(event.target.value)}>
-            <option value="">Problema propio</option>
-            {examples.map((example) => (
-              <option key={example.id} value={example.id}>
-                {example.title}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="example-picker field">
+          <label htmlFor="example-select">Problema</label>
+          <div className="example-row">
+            <select id="example-select" value={exampleId} onChange={(event) => onExampleChange(event.target.value)}>
+              <option value="">Problema propio</option>
+              {examples.map((example) => (
+                <option key={example.id} value={example.id}>
+                  {example.title}
+                </option>
+              ))}
+            </select>
+            <InfoTip
+              id="dimension-help"
+              label="Información del problema"
+              text={
+                selectedExample
+                  ? selectedExample.description
+                  : `Hasta ${MAX_DIMENSION} variables y ${MAX_DIMENSION} restricciones. Decimales con coma o punto.`
+              }
+            />
+          </div>
+        </div>
         <label className="field">
           <span>Variables</span>
           <input
@@ -130,29 +138,29 @@ export function ProblemForm({
             onChange={(event) => onDraftChange({ ...draft, mText: event.target.value })}
           />
         </label>
-        <p id="dimension-help" className="hint">
-          {selectedExample
-            ? selectedExample.description
-            : `Hasta ${MAX_DIMENSION} variables y ${MAX_DIMENSION} restricciones. Decimales con coma o punto.`}
-        </p>
+        <MoreMenu
+          items={[
+            { label: "Importar", onSelect: () => fileInput.current?.click() },
+            { label: "Exportar", onSelect: onSaveFile },
+          ]}
+        />
       </div>
 
       <div className="equation-scroll">
         <div
           className="equations"
-          style={{ gridTemplateColumns: `max-content repeat(${draft.objective.length}, max-content) max-content max-content` }}
+          style={{ "--variables": draft.objective.length } as CSSProperties}
         >
-          <div className="objective-label">
-            <select
-              aria-label="Tipo de optimización"
-              value={draft.sense}
-              onChange={(event) => onDraftChange({ ...draft, sense: event.target.value as Sense })}
-            >
-              <option value="max">Maximizar</option>
-              <option value="min">Minimizar</option>
-            </select>
-            <span className="math"> <var>Z</var> =</span>
-          </div>
+          <select
+            className="row-label"
+            aria-label="Tipo de optimización"
+            value={draft.sense}
+            onChange={(event) => onDraftChange({ ...draft, sense: event.target.value as Sense })}
+          >
+            <option value="max">Maximizar</option>
+            <option value="min">Minimizar</option>
+          </select>
+          <span className="row-marker"><var>Z</var> =</span>
           {draft.objective.map((value, j) => (
             <span className="term" key={variableNames[j]}>
               {j > 0 && <span className="plus">+</span>}
@@ -165,10 +173,12 @@ export function ProblemForm({
           ))}
           <span />
           <span />
+          <span className="row-space" />
 
           {draft.constraints.map((constraint, i) => (
             <Fragment key={i}>
-              <span className="row-label">{i === 0 ? "Sujeto a" : ""}<span className="row-number">({i + 1})</span></span>
+              {i === 0 ? <span className="row-label subject-label">Sujeto a</span> : <span className="row-empty" />}
+              <span className="row-marker row-number">({i + 1})</span>
               {constraint.coefficients.map((value, j) => (
                 <span className="term" key={variableNames[j]}>
                   {j > 0 && <span className="plus">+</span>}
@@ -208,6 +218,7 @@ export function ProblemForm({
             </Fragment>
           ))}
 
+          <span className="row-empty" />
           <span />
           {variableNames.map((name, j) => (
             <span className="term term-fixed" key={name}>
@@ -237,19 +248,12 @@ export function ProblemForm({
 
       {fileError && (
         <div className="issue-list" role="alert">
-          <h2>No se pudo abrir el archivo</h2>
+          <h2>No se pudo importar el archivo</h2>
           <p>{fileError}</p>
         </div>
       )}
 
       <div className="model-actions">
-        <label className="mode-picker">
-          Mostrar
-          <select value={mode} onChange={(event) => onModeChange(event.target.value as SolveMode)}>
-            <option value="direct">Solución directa</option>
-            <option value="steps">Paso a paso</option>
-          </select>
-        </label>
         <input
           ref={fileInput}
           type="file"
@@ -257,14 +261,8 @@ export function ProblemForm({
           hidden
           onChange={readFile}
         />
-        <button type="button" className="button-quiet" onClick={() => fileInput.current?.click()}>
-          Abrir archivo
-        </button>
-        <button type="button" className="button-quiet" onClick={onSaveFile}>
-          Guardar archivo
-        </button>
         <button type="button" className="button-quiet" onClick={onClear}>
-          Vaciar coeficientes
+          Limpiar
         </button>
         <button type="submit" className="button-main" disabled={loading}>
           {loading ? "Resolviendo…" : "Resolver"}

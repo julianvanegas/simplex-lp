@@ -14,7 +14,7 @@ import {
   type ProblemDraft,
 } from "@/lib/validation";
 import { ProblemForm } from "./ProblemForm";
-import { ResultsPanel, type SolveMode } from "./ResultsPanel";
+import { ResultsPanel } from "./ResultsPanel";
 
 /** Mensaje claro para cada forma en que puede fallar el cálculo. */
 function SolveErrorNotice({ error }: { error: SolveError }) {
@@ -57,7 +57,6 @@ export function SimplexApp() {
   const [loading, setLoading] = useState(false);
   const [solveError, setSolveError] = useState<SolveError | null>(null);
   const [solved, setSolved] = useState<SolvedState | null>(null);
-  const [mode, setMode] = useState<SolveMode>("direct");
   const [fileError, setFileError] = useState<string | null>(null);
   const requestId = useRef(0);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -165,8 +164,6 @@ export function SimplexApp() {
           issues={issues}
           showIssues={showIssues}
           loading={loading}
-          mode={mode}
-          onModeChange={setMode}
           fileError={fileError}
           onSaveFile={saveFile}
           onOpenFile={openFile}
@@ -182,7 +179,6 @@ export function SimplexApp() {
             <ResultsPanel
               problem={solved.problem}
               response={solved.response}
-              mode={mode}
             />
           )}
         </div>
