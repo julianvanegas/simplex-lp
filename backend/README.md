@@ -73,6 +73,23 @@ form.model_dump(by_alias=True)  # {"minToMax": true, "objectiveTarget": "-Z", ..
 - Los valores exactos son texto: `"2/5"`, `"-3"`, `"0"`. Se calcula con `fractions.Fraction` y se convierte a texto al final; un decimal como `"0.4"` no pasa la validación.
 - El resultado gráfico clasifica problemas óptimos, infactibles y no acotados, identifica óptimos múltiples y entrega límites de vista con 20 % de margen, junto con el polígono factible recortado y sus puntos de corte.
 - Los campos sin valor por defecto son obligatorios aunque valgan `None` (por ejemplo `ratio`): hay que pasarlos siempre. Los opcionales del contrato (`first_optimal`, `alternate_entering`) se omiten del JSON si no se asignan.
-- Mientras `solver.solve` lance `NotImplementedError`, la API responde 501 y el frontend muestra el aviso de que no hay servidor de cálculo.
+- Si `solver.solve` lanza `NotImplementedError`, la API responde 501 y el frontend muestra el aviso de que no hay servidor de cálculo.
+
+## Motor de la Gran M
+
+`solver.solve` llama a `solve_big_m(problem)` (`app/simplex.py`), que sigue estos pasos:
+
+1. `build_standard_form` (`app/standard_form.py`) arma la forma estándar y el renglón 0 sin artificiales.
+2. `run_simplex` elige la variable que entra y la que sale, pivotea y guarda cada iteración hasta terminar. Detecta los casos infactible, no acotado, degenerado, con óptimos múltiples y con ciclado.
+3. `build_solution` evalúa la solución en el problema original: Z, lados izquierdos y holguras o excesos.
+
+El resultado trae el estado final exacto, para la sensibilidad y el simplex revisado:
+
+| Dato | Dónde está |
+|---|---|
+| Forma estándar, variables y matriz inicial | `result.run.form` |
+| Tablero final (`row0`, `rows`, `rhs`) | `result.run.final` |
+| Base: columna de la variable básica de cada fila | `result.run.final.basis` |
+| Estado y casos especiales | `result.run.status`, `result.run.degenerate`, … |
 
 La rúbrica prohíbe usar scipy, PuLP u OR-Tools para producir resultados. scipy está en `requirements-dev.txt` solo para verificar en las pruebas.
