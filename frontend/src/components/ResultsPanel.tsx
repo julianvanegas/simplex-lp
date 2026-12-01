@@ -11,11 +11,6 @@ import { StepByStep } from "./StepByStep";
 
 type TabId = "solution" | "steps" | "graph" | "sensitivity";
 
-/** Solución directa: solo el resultado. Paso a paso: además, todas las iteraciones. */
-export type SolveMode = "direct" | "steps";
-
-const firstTab = (mode: SolveMode): TabId => (mode === "steps" ? "steps" : "solution");
-
 interface ResultsPanelProps {
   problem: Problem;
   response: SolveResponse;
@@ -206,10 +201,10 @@ const SECTION_LABELS: Record<TabId, string> = {
   sensitivity: "Sensibilidad",
 };
 
-export function ResultsPanel({ problem, response, mode }: ResultsPanelProps & { mode: SolveMode }) {
+export function ResultsPanel({ problem, response }: ResultsPanelProps) {
   const [format, setFormat] = useState<NumberFormat>("fraction");
   const tabs: { id: TabId; label: string }[] = (
-    ["solution", ...(mode === "steps" ? ["steps" as const] : []), "graph", "sensitivity"] as TabId[]
+    ["solution", "steps", "graph", "sensitivity"] as TabId[]
   ).map((id) => ({ id, label: SECTION_LABELS[id] }));
   // Al exportar se dibujan todas las secciones seguidas y se abre la impresión del navegador.
   const [printing, setPrinting] = useState(false);
@@ -223,13 +218,7 @@ export function ResultsPanel({ problem, response, mode }: ResultsPanelProps & { 
     document.title = title;
     setPrinting(false);
   };
-  const [active, setActive] = useState<TabId>(firstTab(mode));
-  // Si el usuario cambia de modo con un resultado en pantalla, se abre la pestaña de ese modo.
-  const [shownMode, setShownMode] = useState(mode);
-  if (mode !== shownMode) {
-    setShownMode(mode);
-    setActive(firstTab(mode));
-  }
+  const [active, setActive] = useState<TabId>("solution");
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
 
   const onTabKey = (event: KeyboardEvent, index: number) => {
