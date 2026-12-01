@@ -17,7 +17,7 @@ Proyecto del curso de Optimización, Universidad de Antioquia, 2026-2.
 - Método gráfico para dos variables: región factible, vértices con su valor de Z y recta de Z en el óptimo.
 - Análisis de sensibilidad: precios sombra, costos reducidos y rangos de los coeficientes y de los lados derechos.
 - Mensajes claros para problemas infactibles, no acotados, con óptimos múltiples o degenerados.
-- Guardar y abrir problemas en archivos JSON, y exportar la solución paso a paso a PDF.
+- Exportar e importar problemas en archivos JSON, y exportar la solución paso a paso a PDF.
 
 ## Estructura
 
