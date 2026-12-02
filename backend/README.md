@@ -57,7 +57,7 @@ pytest
 | `app/simplex.py` | A | Iteraciones, casos especiales y solución |
 | `app/graphical.py` | B | Vértices, región factible y recta de Z |
 | `app/sensitivity.py` | B | Precios sombra, costos reducidos y rangos |
-| `app/revised.py` | B | Simplex revisado (bonificación) |
+| `app/revised_simplex.py` | B | Simplex revisado con inversión exacta de la base |
 
 ## Cómo usar los modelos
 
@@ -94,3 +94,5 @@ El resultado trae el estado final exacto, para la sensibilidad y el simplex revi
 | Estado y casos especiales | `result.run.status`, `result.run.degenerate`, … |
 
 La rúbrica prohíbe usar scipy, PuLP u OR-Tools para producir resultados. scipy está en `requirements-dev.txt` solo para verificar en las pruebas.
+
+`solve_revised(problem)` (`app/revised_simplex.py`) ofrece una ejecución alternativa compatible con `BigMResult`. En cada iteración reconstruye `B⁻¹` con fracciones exactas y deriva el tableau, los costos reducidos y la prueba de razón mínima desde esa inversa.
