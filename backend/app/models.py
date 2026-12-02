@@ -331,6 +331,49 @@ class GraphApplicable(ContractModel):
 Graphical = Annotated[Union[GraphNotApplicable, GraphApplicable], Field(discriminator="applicable")]
 
 
+# ---------------------------------------------------------------- simplex revisado (HU-11 y HU-17)
+
+
+class ReducedCost(ContractModel):
+    var: str
+    cost: BigMValue
+    """z_j − c_j de una variable no básica."""
+
+
+class RevisedIteration(ContractModel):
+    """Una iteración del simplex revisado: todo se obtiene de B⁻¹, sin el tablero completo."""
+
+    index: int
+    phase: Literal["main", "alternate"]
+    basis: list[str]
+    """Variables básicas, en el orden de las filas de B."""
+    basic_costs: list[BigMValue]
+    """c_B: costos de las básicas en la función que se maximiza (Z o −Z)."""
+    inverse: list[list[Rational]]
+    """B⁻¹."""
+    values: list[Rational]
+    """x_B = B⁻¹ b."""
+    objective: BigMValue
+    """c_B · x_B, el valor de la función que se maximiza."""
+    reduced_costs: list[ReducedCost]
+    entering_column: list[Rational] | None
+    """d = B⁻¹ a_j de la variable que entra; None si no entra ninguna."""
+    ratios: list[Rational | None] | None
+    decision: Decision
+
+
+class MethodComparison(ContractModel):
+    """Resultado del simplex revisado frente al de la Gran M."""
+
+    status: Literal["optimal", "infeasible", "unbounded"]
+    iterations: list[RevisedIteration]
+    solution: Solution | None
+    same_status: bool
+    same_solution: bool
+    same_bases: bool
+    """True si los dos métodos visitan exactamente las mismas bases en el mismo orden."""
+
+
 # ---------------------------------------------------------------- respuesta
 
 
@@ -347,3 +390,5 @@ class SolveResponse(ContractModel):
     optimal_ray: list[Rational] | None
     sensitivity: Sensitivity | None
     graphical: Graphical
+    revised: MethodComparison | None = None
+    """Opcional: comparación con el simplex revisado (bonificación)."""
