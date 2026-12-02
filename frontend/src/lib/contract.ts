@@ -167,6 +167,38 @@ export type Graphical =
       cutPoints?: GraphPoint[];
     };
 
+/** Simplex revisado (HU-11 y HU-17): todo se obtiene de B⁻¹, sin el tablero completo. */
+export interface RevisedIteration {
+  index: number;
+  phase: "main" | "alternate";
+  /** Variables básicas, en el orden de las filas de B. */
+  basis: string[];
+  /** c_B: costos de las básicas en la función que se maximiza (Z o −Z). */
+  basicCosts: BigMValue[];
+  inverse: Rational[][];
+  /** x_B = B⁻¹ b. */
+  values: Rational[];
+  /** c_B · x_B, el valor de la función que se maximiza. */
+  objective: BigMValue;
+  /** z_j − c_j de las variables no básicas. */
+  reducedCosts: { var: string; cost: BigMValue }[];
+  /** d = B⁻¹ a_j de la variable que entra; null si no entra ninguna. */
+  enteringColumn: Rational[] | null;
+  ratios: (Rational | null)[] | null;
+  decision: Decision;
+}
+
+/** Resultado del simplex revisado frente al de la Gran M. */
+export interface MethodComparison {
+  status: "optimal" | "infeasible" | "unbounded";
+  iterations: RevisedIteration[];
+  solution: Solution | null;
+  sameStatus: boolean;
+  sameSolution: boolean;
+  /** true si los dos métodos visitan las mismas bases en el mismo orden. */
+  sameBases: boolean;
+}
+
 export interface SolveResponse {
   status: "optimal" | "infeasible" | "unbounded";
   multipleOptima: boolean;
@@ -180,6 +212,8 @@ export interface SolveResponse {
   optimalRay: Rational[] | null;
   sensitivity: Sensitivity | null;
   graphical: Graphical;
+  /** Opcional: comparación con el simplex revisado (bonificación). */
+  revised?: MethodComparison | null;
 }
 
 export interface Example {

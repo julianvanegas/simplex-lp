@@ -7,8 +7,12 @@ contrato. Cada parte la aporta un módulo:
   casos especiales y la solución, junto con el estado final exacto (`result.run`).
 - `graphical.py`: método gráfico a partir del problema.
 - `sensitivity.py` (HU-08): calcula el análisis a partir de `result.run`.
+- `comparison.py` (HU-17): simplex revisado (`revised_simplex.py`, HU-11) frente a la Gran M.
 """
 
+import logging
+
+from .comparison import build_comparison
 from .graphical import build_graphical
 from .models import Problem, SolveResponse
 from .rational import to_text
@@ -32,4 +36,14 @@ def solve(problem: Problem) -> SolveResponse:
         optimal_ray=None if run.optimal_ray is None else [to_text(value) for value in run.optimal_ray],
         sensitivity=build_sensitivity(problem, run),
         graphical=build_graphical(problem),
+        revised=_comparison(problem, result),
     )
+
+
+def _comparison(problem: Problem, result):
+    """La comparación es una bonificación: si falla, la respuesta obligatoria sale igual."""
+    try:
+        return build_comparison(problem, result)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("No se pudo calcular el simplex revisado.")
+        return None

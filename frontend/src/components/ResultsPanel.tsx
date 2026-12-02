@@ -6,10 +6,11 @@ import type { Problem, SolveResponse, Solution } from "@/lib/contract";
 import { formatRational, type NumberFormat } from "@/lib/numbers";
 import { GraphView } from "./GraphView";
 import { RELATION_SYMBOL, Variable, VariableList } from "./Math";
+import { RevisedView } from "./RevisedView";
 import { SensitivityView } from "./SensitivityView";
 import { StepByStep } from "./StepByStep";
 
-type TabId = "solution" | "steps" | "graph" | "sensitivity";
+type TabId = "solution" | "steps" | "graph" | "sensitivity" | "revised";
 
 interface ResultsPanelProps {
   problem: Problem;
@@ -199,13 +200,14 @@ const SECTION_LABELS: Record<TabId, string> = {
   steps: "Paso a paso",
   graph: "Método gráfico",
   sensitivity: "Sensibilidad",
+  revised: "Simplex revisado",
 };
 
 export function ResultsPanel({ problem, response }: ResultsPanelProps) {
   const [format, setFormat] = useState<NumberFormat>("fraction");
-  const tabs: { id: TabId; label: string }[] = (
-    ["solution", "steps", "graph", "sensitivity"] as TabId[]
-  ).map((id) => ({ id, label: SECTION_LABELS[id] }));
+  // La pestaña del simplex revisado (HU-17) solo aparece si el servidor envió la comparación.
+  const sections: TabId[] = ["solution", "steps", "graph", "sensitivity", ...(response.revised ? ["revised" as const] : [])];
+  const tabs: { id: TabId; label: string }[] = sections.map((id) => ({ id, label: SECTION_LABELS[id] }));
   // Al exportar se dibujan todas las secciones seguidas y se abre la impresión del navegador.
   const [printing, setPrinting] = useState(false);
 
@@ -272,7 +274,7 @@ export function ResultsPanel({ problem, response }: ResultsPanelProps) {
             <h2>Problema</h2>
             <ProblemStatement problem={problem} />
           </section>
-          {(Object.keys(SECTION_LABELS) as TabId[]).map((id) => (
+          {sections.map((id) => (
             <section key={id} className="print-section">
               <h2>{SECTION_LABELS[id]}</h2>
               {renderSection(id)}
@@ -294,6 +296,7 @@ export function ResultsPanel({ problem, response }: ResultsPanelProps) {
     }
     if (id === "graph") return <GraphView problem={problem} response={response} format={format} />;
     if (id === "sensitivity") return <SensitivityView response={response} />;
+    if (id === "revised") return <RevisedView problem={problem} response={response} format={format} />;
     return response.solution ? (
       <>
         <SolutionBlock

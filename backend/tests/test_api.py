@@ -43,7 +43,8 @@ def test_solve_matches_stored_response(example):
     response = client.post("/api/solve", json=example["problem"])
     assert response.status_code == 200
     actual, expected = response.json(), dict(example["response"])
-    assert actual.keys() == expected.keys()
+    # `revised` (comparación con el simplex revisado) es opcional y los ejemplos no lo guardan.
+    assert actual.keys() - {"revised"} == expected.keys()
     # El gráfico agrega campos opcionales que los ejemplos guardados no tienen.
     graphical = expected.pop("graphical")
     assert {key: actual["graphical"][key] for key in graphical} == graphical
