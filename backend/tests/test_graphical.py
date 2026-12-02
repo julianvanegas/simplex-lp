@@ -85,3 +85,50 @@ def test_infeasible_region_has_empty_clipped_polygon():
     assert result.status == "infeasible"
     assert result.region_empty is True
     assert result.region_polygon == []
+
+
+def test_greater_equal_constraint_keeps_the_half_plane_not_only_its_boundary():
+    problem = Problem.model_validate(
+        {
+            "sense": "max",
+            "objective": [1, 0],
+            "constraints": [{"coefficients": [1, 0], "relation": ">=", "rhs": 2}],
+        }
+    )
+    result = build_graphical(problem)
+    assert [point.model_dump(mode="json", by_alias=True) for point in result.region_polygon] == [
+        {"x1": "2", "x2": "0"},
+        {"x1": "12/5", "x2": "0"},
+        {"x1": "12/5", "x2": "6/5"},
+        {"x1": "2", "x2": "6/5"},
+    ]
+
+
+def test_parallel_contradictory_constraints_are_infeasible():
+    problem = Problem.model_validate(
+        {
+            "sense": "max",
+            "objective": [1, 1],
+            "constraints": [
+                {"coefficients": [1, 0], "relation": "<=", "rhs": 1},
+                {"coefficients": [1, 0], "relation": ">=", "rhs": 2},
+            ],
+        }
+    )
+    result = build_graphical(problem)
+    assert result.status == "infeasible"
+    assert result.region_empty is True
+    assert result.region_polygon == []
+
+
+def test_unbounded_optimal_face_is_reported_as_multiple_optima():
+    problem = Problem.model_validate(
+        {
+            "sense": "max",
+            "objective": [0, 1],
+            "constraints": [{"coefficients": [0, 1], "relation": "<=", "rhs": 1}],
+        }
+    )
+    result = build_graphical(problem)
+    assert result.status == "optimal"
+    assert result.multiple_optima is True

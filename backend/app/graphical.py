@@ -18,19 +18,10 @@ from .models import (
     ObjectiveLine,
     Problem,
 )
+from .rational import to_fraction, to_text
 
 Point: TypeAlias = tuple[Fraction, Fraction]
 Line: TypeAlias = tuple[Fraction, Fraction, Fraction, str]
-
-
-def _fraction(value: float) -> Fraction:
-    """Interpreta el valor decimal recibido sin arrastrar su error binario."""
-    return Fraction(str(value))
-
-
-def _rational(value: Fraction) -> str:
-    """Serializa una fracción con la forma exacta del contrato."""
-    return str(value.numerator) if value.denominator == 1 else f"{value.numerator}/{value.denominator}"
 
 
 def _intersection(first: Line, second: Line) -> Point | None:
@@ -47,9 +38,9 @@ def _intersection(first: Line, second: Line) -> Point | None:
 
 
 def _satisfies(constraint: Constraint, point: Point) -> bool:
-    a, b = (_fraction(value) for value in constraint.coefficients)
+    a, b = (to_fraction(value) for value in constraint.coefficients)
     lhs = a * point[0] + b * point[1]
-    rhs = _fraction(constraint.rhs)
+    rhs = to_fraction(constraint.rhs)
     if constraint.relation == "<=":
         return lhs <= rhs
     if constraint.relation == ">=":
@@ -60,8 +51,8 @@ def _satisfies(constraint: Constraint, point: Point) -> bool:
 def _active_lines(constraints: list[Constraint], point: Point) -> list[str]:
     lines = []
     for index, constraint in enumerate(constraints, start=1):
-        a, b = (_fraction(value) for value in constraint.coefficients)
-        if a * point[0] + b * point[1] == _fraction(constraint.rhs):
+        a, b = (to_fraction(value) for value in constraint.coefficients)
+        if a * point[0] + b * point[1] == to_fraction(constraint.rhs):
             lines.append(f"R{index}")
     if point[0] == 0:
         lines.append("x1=0")
@@ -106,7 +97,7 @@ def _recession_interval(constraints: list[Constraint]) -> tuple[Fraction, Fracti
     """Busca direcciones no nulas d=(t, 1-t) de la región de recesión."""
     lower, upper = Fraction(0), Fraction(1)
     for constraint in constraints:
-        a, b = (_fraction(value) for value in constraint.coefficients)
+        a, b = (to_fraction(value) for value in constraint.coefficients)
         # a*t + b*(1-t) = b + (a-b)*t
         slope = a - b
         intercept = b
@@ -150,6 +141,16 @@ def _objective_improves_along_recession(
     if sense == "max":
         return max(values) > 0
     return min(values) < 0
+
+
+def _objective_is_flat_on_recession(
+    interval: tuple[Fraction, Fraction],
+    objective: tuple[Fraction, Fraction],
+) -> bool:
+    c1, c2 = objective
+    lower, upper = interval
+    values = (c2 + (c1 - c2) * lower, c2 + (c1 - c2) * upper)
+    return min(values) <= 0 <= max(values)
 
 
 def _clip_half_plane(
@@ -197,12 +198,14 @@ def _clipped_region(constraints: list[Constraint], x_max: Fraction, y_max: Fract
         (Fraction(0), y_max),
     ]
     for constraint in constraints:
-        a, b = (_fraction(value) for value in constraint.coefficients)
-        rhs = _fraction(constraint.rhs)
-        polygon = _clip_half_plane(polygon, a, b, rhs)
-        if constraint.relation == ">=":
+        a, b = (to_fraction(value) for value in constraint.coefficients)
+        rhs = to_fraction(constraint.rhs)
+        if constraint.relation == "<=":
+            polygon = _clip_half_plane(polygon, a, b, rhs)
+        elif constraint.relation == ">=":
             polygon = _clip_half_plane(polygon, -a, -b, -rhs)
-        elif constraint.relation == "=":
+        else:
+            polygon = _clip_half_plane(polygon, a, b, rhs)
             polygon = _clip_half_plane(polygon, -a, -b, -rhs)
         if not polygon:
             break
@@ -224,13 +227,13 @@ def build_graphical(problem: Problem) -> Graphical:
     if len(problem.objective) != 2:
         return GraphNotApplicable(applicable=False)
 
-    objective = tuple(_fraction(value) for value in problem.objective)
+    objective = tuple(to_fraction(value) for value in problem.objective)
     constraints = problem.constraints
     lines: list[Line] = [
         (
-            _fraction(constraint.coefficients[0]),
-            _fraction(constraint.coefficients[1]),
-            _fraction(constraint.rhs),
+            to_fraction(constraint.coefficients[0]),
+            to_fraction(constraint.coefficients[1]),
+            to_fraction(constraint.rhs),
             f"R{index}",
         )
         for index, constraint in enumerate(constraints, start=1)
@@ -278,16 +281,19 @@ def build_graphical(problem: Problem) -> Graphical:
         optimal_points = {point for point, value in values.items() if value == best_value}
 
     ordered_vertices = _sort_vertices(feasible)
-    multiple_optima = has_optimum and len(ordered_vertices) > 1 and any(
-        first in optimal_points and second in optimal_points and values[first] == values[second]
-        for first, second in zip(ordered_vertices, ordered_vertices[1:] + ordered_vertices[:1])
+    multiple_optima = has_optimum and (
+        len(optimal_points) > 1
+        or (
+            recession_interval is not None
+            and _objective_is_flat_on_recession(recession_interval, objective)
+        )
     )
     vertices = [
         GraphVertex(
             label=_label(index),
-            x1=_rational(point[0]),
-            x2=_rational(point[1]),
-            z=_rational(values[point]),
+            x1=to_text(point[0]),
+            x2=to_text(point[1]),
+            z=to_text(values[point]),
             optimal=point in optimal_points,
             lines=_active_lines(constraints, point),
         )
@@ -295,18 +301,18 @@ def build_graphical(problem: Problem) -> Graphical:
     ]
     infeasible_corners = [
         InfeasibleCorner(
-            x1=_rational(point[0]),
-            x2=_rational(point[1]),
-            z=_rational(objective[0] * point[0] + objective[1] * point[1]),
+            x1=to_text(point[0]),
+            x2=to_text(point[1]),
+            z=to_text(objective[0] * point[0] + objective[1] * point[1]),
             lines=_active_lines(constraints, point),
         )
         for point in infeasible
     ]
     objective_line = (
         ObjectiveLine(
-            a=_rational(objective[0]),
-            b=_rational(objective[1]),
-            z=_rational(best_value),
+            a=to_text(objective[0]),
+            b=to_text(objective[1]),
+            z=to_text(best_value),
         )
         if best_value is not None
         else None
@@ -329,9 +335,9 @@ def build_graphical(problem: Problem) -> Graphical:
         objective_line=objective_line,
         status=status,
         multiple_optima=multiple_optima,
-        view_bounds=GraphViewBounds(x_max=_rational(x_max), y_max=_rational(y_max)),
-        region_polygon=[GraphPoint(x1=_rational(x), x2=_rational(y)) for x, y in region_polygon],
-        cut_points=[GraphPoint(x1=_rational(x), x2=_rational(y)) for x, y in cut_points],
+        view_bounds=GraphViewBounds(x_max=to_text(x_max), y_max=to_text(y_max)),
+        region_polygon=[GraphPoint(x1=to_text(x), x2=to_text(y)) for x, y in region_polygon],
+        cut_points=[GraphPoint(x1=to_text(x), x2=to_text(y)) for x, y in cut_points],
     )
 
 
