@@ -6,13 +6,13 @@ contrato. Cada parte la aporta un módulo:
 - `simplex.py`: `solve_big_m(problem)` da la forma estándar, las iteraciones, los
   casos especiales y la solución, junto con el estado final exacto (`result.run`).
 - `graphical.py`: método gráfico a partir del problema.
-- `sensitivity.py` (HU-08): se construirá a partir de `result.run`. Mientras no
-  exista, `sensitivity` va en None.
+- `sensitivity.py` (HU-08): calcula el análisis a partir de `result.run`.
 """
 
 from .graphical import build_graphical
 from .models import Problem, SolveResponse
 from .rational import to_text
+from .sensitivity import build_sensitivity
 from .simplex import solve_big_m
 
 
@@ -30,6 +30,6 @@ def solve(problem: Problem) -> SolveResponse:
         solution=result.solution,
         alternate_solution=result.alternate_solution,
         optimal_ray=None if run.optimal_ray is None else [to_text(value) for value in run.optimal_ray],
-        sensitivity=None,
+        sensitivity=build_sensitivity(problem, run),
         graphical=build_graphical(problem),
     )

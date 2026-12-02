@@ -39,12 +39,11 @@ def test_not_implemented_returns_501(monkeypatch):
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=[e["id"] for e in EXAMPLES])
 def test_solve_matches_stored_response(example):
-    """La respuesta HTTP trae todo lo guardado en el ejemplo, salvo la sensibilidad (HU-08)."""
+    """La respuesta HTTP trae todo lo guardado en el ejemplo."""
     response = client.post("/api/solve", json=example["problem"])
     assert response.status_code == 200
     actual, expected = response.json(), dict(example["response"])
     assert actual.keys() == expected.keys()
-    del expected["sensitivity"]
     # El gráfico agrega campos opcionales que los ejemplos guardados no tienen.
     graphical = expected.pop("graphical")
     assert {key: actual["graphical"][key] for key in graphical} == graphical

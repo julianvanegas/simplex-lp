@@ -18,6 +18,7 @@ FIELDS = [
     "solution",
     "alternateSolution",
     "optimalRay",
+    "sensitivity",
 ]
 
 
