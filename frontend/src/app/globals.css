@@ -217,6 +217,7 @@ button { cursor: pointer; }
 
 /* Paso a paso */
 .standard-form { display: grid; gap: 12px; max-width: 900px; }
+.comparison { display: grid; gap: 12px; max-width: 900px; } /* HU-17 */
 .prep-notes { margin: 0; padding-left: 18px; }
 .model-display { padding: 12px 16px; overflow-x: auto; font-size: 1.125rem; background: var(--gray-wash); border: 1px solid var(--sheet-line); font-variant-numeric: lining-nums; }
 .model-display p { white-space: nowrap; }
