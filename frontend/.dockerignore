@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+**/*.test.ts
+*.tsbuildinfo
+next-env.d.ts
+capturas-errores/
+**/.DS_Store
+AGENTS.md
+README.md
+Containerfile
+.dockerignore
