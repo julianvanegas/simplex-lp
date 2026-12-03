@@ -1,0 +1,33 @@
+FROM node:24-alpine AS builder
+
+WORKDIR /build
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+ENV NEXT_TELEMETRY_DISABLED=1
+
+RUN npm run build
+
+FROM node:24-alpine
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000
+
+WORKDIR /app
+
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY --chown=appuser:appgroup --from=builder /build/.next/standalone ./
+COPY --chown=appuser:appgroup --from=builder /build/.next/static ./.next/static
+COPY --chown=appuser:appgroup --from=builder /build/public ./public
+
+USER appuser
+
+EXPOSE 3000
+
+CMD ["node", "server.js"]

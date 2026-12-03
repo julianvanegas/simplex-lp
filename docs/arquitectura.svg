@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1190" height="450" viewBox="0 0 1190 450" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Diagrama de componentes de SimpleX LP</title>
+  <desc id="desc">El Frontend usa la API de cálculo del Solver y la API de formulación del Asistente IA por HTTP. El Asistente IA usa la API de Groq.</desc>
+  <rect width="1190" height="450" fill="#ffffff"/>
+  <rect x="12" y="12" width="1166" height="426" fill="none" stroke="#6b7280" stroke-width="1.2"/>
+  <path d="M 12 12 H 190 V 30 L 178 42 H 12 Z" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.2"/>
+  <text x="22" y="32" font-size="13" fill="#111827"><tspan font-weight="bold">cmp</tspan> SimpleX LP</text>
+  <g>
+    <rect x="50" y="170" width="220" height="110" rx="4" fill="#eef2ff" stroke="#1f2937" stroke-width="1.5"/>
+    <rect x="242" y="182" width="16" height="20" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <rect x="237" y="186" width="10" height="4" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <rect x="237" y="194" width="10" height="4" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <text x="160.0" y="216" text-anchor="middle" font-size="13" fill="#374151">«component»</text>
+    <text x="160.0" y="238" text-anchor="middle" font-size="17" font-weight="bold" fill="#111827">Frontend</text>
+  </g>
+  <g>
+    <rect x="620" y="60" width="220" height="110" rx="4" fill="#ecfdf5" stroke="#1f2937" stroke-width="1.5"/>
+    <rect x="812" y="72" width="16" height="20" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <rect x="807" y="76" width="10" height="4" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <rect x="807" y="84" width="10" height="4" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <text x="730.0" y="106" text-anchor="middle" font-size="13" fill="#374151">«component»</text>
+    <text x="730.0" y="128" text-anchor="middle" font-size="17" font-weight="bold" fill="#111827">Solver</text>
+  </g>
+  <g>
+    <rect x="620" y="290" width="220" height="110" rx="4" fill="#fff7ed" stroke="#1f2937" stroke-width="1.5"/>
+    <rect x="812" y="302" width="16" height="20" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <rect x="807" y="306" width="10" height="4" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <rect x="807" y="314" width="10" height="4" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <text x="730.0" y="336" text-anchor="middle" font-size="13" fill="#374151">«component»</text>
+    <text x="730.0" y="358" text-anchor="middle" font-size="17" font-weight="bold" fill="#111827">Asistente IA</text>
+  </g>
+  <g>
+    <rect x="920" y="290" width="220" height="110" rx="4" fill="#f3f4f6" stroke="#1f2937" stroke-width="1.5"/>
+    <rect x="1112" y="302" width="16" height="20" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <rect x="1107" y="306" width="10" height="4" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <rect x="1107" y="314" width="10" height="4" fill="#ffffff" stroke="#1f2937" stroke-width="1.2"/>
+    <text x="1030.0" y="336" text-anchor="middle" font-size="13" fill="#374151">«external»</text>
+    <text x="1030.0" y="358" text-anchor="middle" font-size="17" font-weight="bold" fill="#111827">Groq</text>
+  </g>
+  <line x1="620" y1="115" x2="520" y2="115" stroke="#1f2937" stroke-width="1.5"/>
+  <circle cx="510" cy="115" r="10" fill="#ffffff" stroke="#1f2937" stroke-width="1.5"/>
+  <path d="M 510 100 A 15 15 0 0 0 510 130" fill="none" stroke="#1f2937" stroke-width="1.5"/>
+  <path d="M 270 205 H 410 V 115 H 495" fill="none" stroke="#1f2937" stroke-width="1.5"/>
+  <text x="510" y="82" text-anchor="middle" font-size="13" fill="#111827">API de cálculo</text>
+  <text x="510" y="150" text-anchor="middle" font-size="12" fill="#374151" font-family="Menlo, Consolas, monospace">POST /api/solve</text>
+  <line x1="620" y1="345" x2="520" y2="345" stroke="#1f2937" stroke-width="1.5"/>
+  <circle cx="510" cy="345" r="10" fill="#ffffff" stroke="#1f2937" stroke-width="1.5"/>
+  <path d="M 510 330 A 15 15 0 0 0 510 360" fill="none" stroke="#1f2937" stroke-width="1.5"/>
+  <path d="M 270 245 H 410 V 345 H 495" fill="none" stroke="#1f2937" stroke-width="1.5"/>
+  <text x="510" y="312" text-anchor="middle" font-size="13" fill="#111827">API de formulación</text>
+  <text x="510" y="380" text-anchor="middle" font-size="12" fill="#374151" font-family="Menlo, Consolas, monospace">POST /api/formulate</text>
+  <text x="510" y="396" text-anchor="middle" font-size="12" fill="#374151" font-family="Menlo, Consolas, monospace">POST /api/complete</text>
+  <text x="420" y="229" text-anchor="start" font-size="12" fill="#4b5563">HTTP</text>
+  <line x1="920" y1="345" x2="896" y2="345" stroke="#1f2937" stroke-width="1.5"/>
+  <circle cx="888" cy="345" r="8" fill="#ffffff" stroke="#1f2937" stroke-width="1.5"/>
+  <path d="M 888 333 A 12 12 0 0 0 888 357" fill="none" stroke="#1f2937" stroke-width="1.5"/>
+  <line x1="840" y1="345" x2="876" y2="345" stroke="#1f2937" stroke-width="1.5"/>
+  <text x="886" y="318" text-anchor="middle" font-size="12" fill="#4b5563">HTTPS</text>
+</svg>
