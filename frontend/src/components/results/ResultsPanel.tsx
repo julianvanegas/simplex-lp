@@ -35,7 +35,7 @@ export function ResultsPanel({ problem, response }: { problem: Problem; response
   // Sin elección del usuario, el paso a paso abre con el primer método que resolvió el problema.
   const [chosenMethod, setChosenMethod] = useState<SolveMethod | null>(null);
   const stepsMethod = chosenMethod ?? resultMethod(response);
-  const { printing, print } = usePrintReport("SimpleX LP - solución paso a paso");
+  const { printing, print } = usePrintReport("SimpleX-LP_solucion");
   // El método gráfico solo aparece cuando aplica (2 variables).
   const sections = (Object.keys(SECTIONS) as TabId[]).filter((id) => id !== "graph" || response.graphical.applicable);
   const [selected, setSelected] = useState<TabId>("solution");

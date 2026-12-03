@@ -1,10 +1,13 @@
-/* Ajustes para pantallas angostas. */
+/*
+ * Ajustes para pantallas angostas. Solo en pantalla: al imprimir, el ancho es el del papel y el informe
+ * tiene su propio diseño en print.css, igual en cualquier dispositivo.
+ */
 
-@media (max-width: 860px) {
+@media screen and (max-width: 860px) {
   .graph, .solution-tables { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 560px) {
+@media screen and (max-width: 560px) {
   .page { padding: 20px 16px 48px; }
   .masthead .logo { font-size: 2rem; }
   .model, .result-sheet { padding: 16px; }

@@ -97,7 +97,7 @@ select {
   transform: translateX(-50%);
 }
 .workspace-split .toast-stack { left: calc((100% - var(--assistant-width)) / 2); width: min(560px, calc(100% - var(--assistant-width) - 32px)); }
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   /* El asistente ocupa toda la pantalla: la notificación va centrada encima de él. */
   .workspace-split .toast-stack { left: 50%; width: min(560px, calc(100% - 32px)); }
 }
