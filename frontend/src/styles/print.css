@@ -8,9 +8,12 @@
 .print-problem ol { margin: 4px 0; padding-left: 28px; }
 .print-problem li::marker { content: "(" counter(list-item) ")  "; }
 
-/* Exportar PDF: solo se imprime el informe con todas las secciones. */
+/*
+ * Exportar PDF: solo se imprime el informe con todas las secciones. El diseño no depende del dispositivo:
+ * siempre A4 y una sola columna, sin las reglas de pantalla (responsive.css y preferences.css).
+ */
 @media print {
-  @page { margin: 14mm; }
+  @page { size: A4; margin: 14mm; }
   body { background: var(--sheet); }
   .page { max-width: none; padding: 0; }
   .masthead, .model, .results-bar, #result-panel, .iteration-nav, .player-controls { display: none !important; }
@@ -26,6 +29,7 @@
   /* El gráfico queda en la misma hoja que su título: el título no se separa de lo que sigue,
      el dibujo no se parte y la tabla de vértices puede pasar a la hoja siguiente. */
   .print-section > h2 { break-after: avoid; }
+  .solution-tables { grid-template-columns: minmax(0, 1fr); }
   .graph { display: block; }
   .graph figure { break-inside: avoid; }
   .graph-side { margin-top: 16px; }

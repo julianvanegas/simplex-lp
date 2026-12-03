@@ -1,7 +1,7 @@
 /* Preferencias del dispositivo: táctil y movimiento reducido. */
 
-/* En pantallas táctiles los controles compactos crecen para que sea fácil tocarlos. */
-@media (pointer: coarse) {
+/* En pantallas táctiles los controles compactos crecen para que sea fácil tocarlos (no al imprimir). */
+@media screen and (pointer: coarse) {
   :root { --control-sm: var(--control-md); }
 }
 
