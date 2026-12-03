@@ -1,88 +1,27 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import type {
+  BigMResult,
   BigMValue,
   Iteration,
   PivotDecision,
   Problem,
   RowOperation,
   SolveResponse,
-  StandardForm,
 } from "@/lib/contract";
 import {
   formatBigM,
   formatRational,
-  isZero,
   negateBigM,
   type NumberFormat,
 } from "@/lib/numbers";
-import { LinearExpression, RELATION_SYMBOL, Variable, VariableList } from "./Math";
+import { BasicSolution, CycleNote, IterationArticle, PivotFacts, StepNote } from "@/components/results/Iteration";
+import { ANCHOR_PREFIX, IterationBar, iterationId } from "@/components/results/IterationBar";
+import { Formula, NoValue, Variable, VariableList } from "@/components/math/Math";
+import { ScrollBox } from "@/components/ui/ScrollBox";
+import { InitialBasis } from "@/components/results/StandardForm";
 
 interface StepProps {
   format: NumberFormat;
-}
-
-const KIND_LABEL = { slack: "holgura", excess: "exceso", artificial: "artificial" } as const;
-
-function StandardFormView({ form, problem, format }: StepProps & { form: StandardForm; problem: Problem }) {
-  const added = form.variables.filter((variable) => variable.kind !== "decision");
-  const targetLabel = form.objectiveTarget === "-Z" ? "−Z" : "Z";
-  const flipped = form.constraints.filter((constraint) => constraint.flipped);
-  const objectiveTerms = form.objective
-    .filter((term) => !isZero(term.coef.c) || !isZero(term.coef.m))
-    .map((term) => ({ name: term.var, coefficient: formatBigM(term.coef, format) }));
-
-  return (
-    <section className="standard-form">
-      <h2>Forma estándar</h2>
-      <ul className="prep-notes">
-        {form.minToMax && (
-          <li>
-            Minimizar <var>Z</var> equivale a maximizar −<var>Z</var>, así que se cambian los signos de los costos.
-          </li>
-        )}
-        {flipped.map((constraint) => (
-          <li key={constraint.index}>
-            La restricción ({constraint.index}) tiene lado derecho negativo: se multiplica por −1 y{" "}
-            {RELATION_SYMBOL[constraint.originalRelation]} pasa a {RELATION_SYMBOL[constraint.normalizedRelation]}.
-          </li>
-        ))}
-        {added.map((variable) => (
-          <li key={variable.name}>
-            <Variable name={variable.name} /> es la variable de {KIND_LABEL[variable.kind as keyof typeof KIND_LABEL]} de
-            la restricción ({variable.constraint}).
-          </li>
-        ))}
-      </ul>
-      <div className="math model-display">
-        <p>
-          Maximizar <var>{targetLabel}</var> = <LinearExpression terms={objectiveTerms} />
-        </p>
-        {form.constraints.map((constraint) => (
-          <p key={constraint.index}>
-            <span className="equation-number">({constraint.index})</span>
-            <LinearExpression
-              terms={constraint.terms.map((term) => ({
-                name: term.var,
-                coefficient: formatRational(term.coef, format),
-              }))}
-            />{" "}
-            = {formatRational(constraint.rhs, format)}
-          </p>
-        ))}
-        <p>
-          <VariableList names={form.variables.map((variable) => variable.name).slice(0, problem.objective.length)} />
-          {added.length > 0 && <>, <VariableList names={added.map((variable) => variable.name)} /></>} ≥ 0
-        </p>
-      </div>
-      <p>
-        Base inicial: <VariableList names={form.initialBasis} />.
-        {form.pricedOutRows.length > 0 &&
-          ` Para que las artificiales básicas queden con coeficiente 0 en el renglón (0), se le resta M por ${
-            form.pricedOutRows.length === 1 ? "la ecuación" : "las ecuaciones"
-          } ${form.pricedOutRows.map((row) => `(${row})`).join(", ")}.`}
-      </p>
-    </section>
-  );
 }
 
 function Operation({ operation, format }: StepProps & { operation: RowOperation }) {
@@ -121,7 +60,7 @@ function TableauTable({
   const columnClass = (j: number) => (j === enteringColumn ? "col-in" : undefined);
 
   return (
-    <div className="table-scroll" tabIndex={0} role="group" aria-label={`Tabla de la iteración ${iteration.index}`}>
+    <ScrollBox label={`Tabla de la iteración ${iteration.index}`} fadeStart={false}>
       <table className="tableau">
         <thead>
           <tr>
@@ -138,7 +77,7 @@ function TableauTable({
         <tbody>
           <tr className="row-zero">
             <th scope="row" className="sticky-a">(0)</th>
-            <th scope="row" className="sticky-b">{sense === "min" ? "−Z" : <var>Z</var>}</th>
+            <th scope="row" className="sticky-b">{sense === "min" && "−"}<var>Z</var></th>
             <td>{tableau.objectiveRow.zCoefficient === 1 ? "1" : "−1"}</td>
             {tableau.objectiveRow.coefficients.map((coefficient, j) => (
               <td key={columns[j]} className={columnClass(j)}>{value(coefficient)}</td>
@@ -163,14 +102,14 @@ function TableauTable({
                 })}
                 <td className="rhs">{formatRational(row.rhs, format)}</td>
                 <td className={isPivotRow ? "ratio-min" : undefined}>
-                  {row.ratio === null ? (pivot ? "—" : "") : formatRational(row.ratio, format)}
+                  {row.ratio === null ? <NoValue /> : formatRational(row.ratio, format)}
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 
@@ -185,31 +124,39 @@ function DecisionSummary({ iteration, format }: StepProps & { iteration: Iterati
             al entrar, <var>Z</var> no cambia y se llega a otra solución óptima.
           </p>
         )}
-        <dl className="pivot-facts">
-          <div className="fact-in">
-            <dt>Entra</dt>
-            <dd><Variable name={decision.entering} /> <small>coeficiente {formatBigM(decision.enteringCost, format)}</small></dd>
-          </div>
-          <div className="fact-out">
-            <dt>Sale</dt>
-            <dd><Variable name={decision.leaving} /> <small>razón mínima {formatRational(decision.minRatio, format)}</small></dd>
-          </div>
-          <div className="fact-pivot">
-            <dt>Pivote</dt>
-            <dd>{formatRational(decision.pivotValue, format)} <small>ecuación ({decision.pivotRow})</small></dd>
-          </div>
-        </dl>
-        {decision.rule === "bland" && <p className="tie-note">Regla de Bland activa: entra la variable elegible de menor subíndice.</p>}
+        <PivotFacts
+          facts={[
+            {
+              kind: "in",
+              label: "Entra",
+              value: <Variable name={decision.entering} />,
+              note: <>coeficiente <Formula>{formatBigM(decision.enteringCost, format)}</Formula></>,
+            },
+            {
+              kind: "out",
+              label: "Sale",
+              value: <Variable name={decision.leaving} />,
+              note: <>razón mínima <Formula>{formatRational(decision.minRatio, format)}</Formula></>,
+            },
+            {
+              kind: "pivot",
+              label: "Pivote",
+              value: <Formula>{formatRational(decision.pivotValue, format)}</Formula>,
+              note: <>ecuación ({decision.pivotRow})</>,
+            },
+          ]}
+        />
+        {decision.rule === "bland" && <StepNote>Regla de Bland activa: entra la variable elegible de menor subíndice.</StepNote>}
         {decision.enteringTie.length > 0 && (
-          <p className="tie-note">
+          <StepNote>
             Empate para entrar entre <VariableList names={decision.enteringTie} />: se elige la de menor subíndice.
-          </p>
+          </StepNote>
         )}
         {decision.leavingTie.length > 0 && (
-          <p className="tie-note">
+          <StepNote>
             Empate en la razón mínima entre <VariableList names={decision.leavingTie} />: sale la de menor subíndice y la otra
             queda básica con valor 0.
-          </p>
+          </StepNote>
         )}
       </>
     );
@@ -240,35 +187,43 @@ function DecisionSummary({ iteration, format }: StepProps & { iteration: Iterati
 export function StepByStep({
   problem,
   response,
+  result,
   format,
   expandOperations = false,
-}: StepProps & { problem: Problem; response: SolveResponse; expandOperations?: boolean }) {
+  methodSwitch,
+}: StepProps & {
+  problem: Problem;
+  response: SolveResponse;
+  result: BigMResult;
+  expandOperations?: boolean;
+  /** Selector del método, que va en la barra de iteraciones. */
+  methodSwitch?: ReactNode;
+}) {
   const columns = response.standardForm.variables.map((variable) => variable.name);
   return (
     <div className="steps">
-      <StandardFormView form={response.standardForm} problem={problem} format={format} />
-      <nav className="iteration-nav" aria-label="Ir a una iteración">
-        {response.iterations.map((iteration) => (
-          <a key={iteration.index} href={`#iteracion-${iteration.index}`}>{iteration.index}</a>
-        ))}
-      </nav>
-      <ul className="color-key" aria-label="Convención de colores">
-        <li className="key-in">Columna que entra</li>
-        <li className="key-out">Fila que sale</li>
-        <li className="key-pivot">Pivote</li>
-      </ul>
-      {response.iterations.map((iteration) => {
+      <IterationBar
+        indices={result.iterations.map((iteration) => iteration.index)}
+        idPrefix={ANCHOR_PREFIX.bigM}
+        methodSwitch={methodSwitch}
+        showKey={result.iterations.some((iteration) => pivotOf(iteration) !== null)}
+      />
+      <InitialBasis form={response.standardForm} explainPricing />
+      {result.iterations.map((iteration) => {
         const objective = iteration.tableau.objectiveRow.rhs;
         const z = problem.sense === "min" ? negateBigM(objective) : objective;
         return (
-          <article key={iteration.index} id={`iteracion-${iteration.index}`} className="iteration">
-            <h2>
-              Iteración {iteration.index}
-              {iteration.index === 0 && <span> Tabla inicial</span>}
-              {iteration.phase === "alternate" && <span> Solución alternativa</span>}
-            </h2>
-            {response.cycleDetectedAt === iteration.index && (
-              <p className="tie-note">Esta base ya había aparecido: hay un ciclo. Desde aquí se aplica la regla de Bland.</p>
+          <IterationArticle
+            key={iteration.index}
+            id={iterationId(ANCHOR_PREFIX.bigM, iteration.index)}
+            index={iteration.index}
+            tags={[
+              ...(iteration.index === 0 ? ["Tabla inicial"] : []),
+              ...(iteration.phase === "alternate" ? ["Solución alternativa"] : []),
+            ]}
+          >
+            {result.cycleDetectedAt === iteration.index && (
+              <CycleNote />
             )}
             {iteration.operations && (
               <details className="operations" open={expandOperations || undefined}>
@@ -281,19 +236,16 @@ export function StepByStep({
               </details>
             )}
             <TableauTable iteration={iteration} columns={columns} sense={problem.sense} format={format} />
-            <p className="basic-solution math">
-              <span>
-                {iteration.tableau.rows.map((row, index) => (
-                  <Fragment key={row.equation}>
-                    {index > 0 && ", "}
-                    <Variable name={row.basic} /> = {formatRational(row.rhs, format)}
-                  </Fragment>
-                ))}
-              </span>
-              <span className="current-z"><var>Z</var> = {formatBigM(z, format)}</span>
-            </p>
+            <BasicSolution z={<><var>Z</var> = {formatBigM(z, format)}</>}>
+              {iteration.tableau.rows.map((row, index) => (
+                <Fragment key={row.equation}>
+                  {index > 0 && ", "}
+                  <Variable name={row.basic} /> = {formatRational(row.rhs, format)}
+                </Fragment>
+              ))}
+            </BasicSolution>
             <DecisionSummary iteration={iteration} format={format} />
-          </article>
+          </IterationArticle>
         );
       })}
     </div>

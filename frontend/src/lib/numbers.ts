@@ -18,6 +18,14 @@ export function negate(value: Rational): Rational {
   return value.startsWith("-") ? value.slice(1) : `-${value}`;
 }
 
+/**
+ * Número tal como se escribe en el formulario: exacto, sin redondear, con coma decimal (0,5) y el signo - del teclado.
+ * Es el formato que vuelve a leer `parseNumber`.
+ */
+export function formatInput(value: number): string {
+  return String(value).replace(".", ",");
+}
+
 export function formatDecimal(value: number, maxDigits = 4): string {
   const text = new Intl.NumberFormat("es-CO", {
     maximumFractionDigits: maxDigits,
@@ -27,6 +35,7 @@ export function formatDecimal(value: number, maxDigits = 4): string {
   return /^−0(,0*)?$/.test(clean) ? "0" : clean;
 }
 
+/** Racional para mostrar: la fracción exacta o un decimal de hasta 4 cifras, con signo menos tipográfico. */
 export function formatRational(value: Rational, format: NumberFormat): string {
   if (format === "decimal") return formatDecimal(toNumber(value));
   return value.replace("-", MINUS);
@@ -39,6 +48,7 @@ function formatMTerm(m: Rational, format: NumberFormat): string {
   return format === "fraction" && m.includes("/") ? `${text} M` : `${text}M`;
 }
 
+/** Valor c + m·M para mostrar, con el término en M primero ("2M − 3"); sin M, solo c. */
 export function formatBigM(value: BigMValue, format: NumberFormat): string {
   const hasM = !isZero(value.m);
   const hasC = !isZero(value.c);
@@ -54,7 +64,7 @@ export function negateBigM(value: BigMValue): BigMValue {
   return { c: negate(value.c), m: negate(value.m) };
 }
 
-/** Formato del informe de sensibilidad de Solver: decimales y 1E+30 si no hay límite. */
-export function formatSolver(value: Rational | null): string {
-  return value === null ? "1E+30" : formatDecimal(toNumber(value), 6);
+/** Números del informe de sensibilidad: fracción o decimal según la preferencia, y ∞ cuando el rango no tiene límite. */
+export function formatSensitivity(value: Rational | null, format: NumberFormat): string {
+  return value === null ? "∞" : formatRational(value, format);
 }

@@ -2,12 +2,21 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
+export interface MoreMenuItem {
+  label: string;
+  onSelect: () => void;
+  /** Si se indica, la opción es un interruptor: muestra su estado y el menú queda abierto al cambiarla. */
+  checked?: boolean;
+}
+
 interface MoreMenuProps {
-  items: { label: string; onSelect: () => void }[];
+  items: MoreMenuItem[];
+  /** Clase extra para ubicar el menú; por defecto va en la esquina superior derecha de su recuadro. */
+  className?: string;
 }
 
 /** Botón de tres puntos que despliega las acciones secundarias. */
-export function MoreMenu({ items }: MoreMenuProps) {
+export function MoreMenu({ items, className }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -49,11 +58,11 @@ export function MoreMenu({ items }: MoreMenuProps) {
   };
 
   return (
-    <div ref={rootRef} className="more-menu">
+    <div ref={rootRef} className={className ? `more-menu ${className}` : "more-menu"}>
       <button
         ref={toggleRef}
         type="button"
-        className="more-toggle"
+        className="icon-button more-toggle"
         aria-label="Más opciones"
         title="Más opciones"
         aria-haspopup="menu"
@@ -80,14 +89,16 @@ export function MoreMenu({ items }: MoreMenuProps) {
               key={item.label}
               ref={(element) => { itemRefs.current[index] = element; }}
               type="button"
-              role="menuitem"
+              role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+              aria-checked={item.checked}
               tabIndex={-1}
               onClick={() => {
-                closeAndReturn();
+                if (item.checked === undefined) closeAndReturn();
                 item.onSelect();
               }}
             >
               {item.label}
+              {item.checked !== undefined && <span className="more-switch" aria-hidden="true" />}
             </button>
           ))}
         </div>

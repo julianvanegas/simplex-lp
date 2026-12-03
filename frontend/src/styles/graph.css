@@ -1,0 +1,62 @@
+/* Método gráfico y tablas de puntos. */
+
+/* Gráfico */
+.graph { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: var(--space-5); align-items: start; }
+.graph-main { min-width: 0; }
+.graph figure { margin: 0; }
+.graph figure > svg { display: block; width: 100%; height: auto; background: var(--sheet); border: 1px solid var(--sheet-line); }
+.graph figcaption { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin-top: 8px; font-size: var(--text-sm); }
+.grid-line { stroke: var(--grid-line); stroke-width: 1; }
+.axis { stroke: var(--ink); stroke-width: 1.5; }
+.tick { font-size: 14px; fill: var(--ink-soft); font-variant-numeric: lining-nums; }
+.axis-name { font-size: 18px; font-style: italic; fill: var(--ink); font-family: var(--font-formula); }
+.hatch-bg { fill: var(--blue-wash); }
+.hatch-line { stroke: var(--region); stroke-width: 1; opacity: 0.22; }
+.region { fill: url(#region-hatch); stroke: var(--region); stroke-width: 2.5; stroke-linejoin: round; }
+.constraint-line { stroke: var(--stroke); stroke-width: 1.25; }
+.line-label { font-size: 14px; fill: var(--ink-soft); paint-order: stroke; stroke: var(--sheet); stroke-width: 3px; }
+.objective-line { stroke: var(--orange); stroke-width: 2; stroke-dasharray: 8 5; }
+.objective-arrow { stroke: var(--orange); stroke-width: 2; }
+.arrow-head { fill: var(--orange); }
+.optimal-edge { stroke: var(--amber); stroke-width: 9; stroke-linecap: round; }
+.corner-out { fill: var(--sheet); stroke: var(--stroke); stroke-width: 1.5; }
+.vertex { fill: var(--ink); stroke: var(--sheet); stroke-width: 1.5; }
+.vertex-active { fill: var(--blue); }
+.vertex-halo { fill: var(--amber); stroke: var(--amber-line); stroke-width: 1.5; }
+.vertex-label { font-size: 16px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--sheet); stroke-width: 3px; }
+.legend { display: inline-flex; align-items: center; gap: var(--space-2); }
+.legend::before { content: ""; width: 12px; height: 12px; }
+.legend-region::before { background: var(--blue-wash); border: 1.5px solid var(--region); }
+.legend-vertex::before { background: var(--ink); border-radius: 50%; }
+.legend-out::before { background: var(--sheet); border: 1.5px solid var(--stroke); border-radius: 50%; }
+.legend-objective::before { height: 0; width: 20px; border-top: 2px dashed var(--orange); }
+.legend-objective { gap: var(--space-2); }
+.legend-objective.math { font-size: var(--text-md); font-variant-numeric: lining-nums; gap: var(--space-1); }
+.legend-trace::before { height: 0; width: 20px; border-top: 3px solid var(--navy); }
+.trace-line { fill: none; stroke: var(--navy); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; animation: trace-draw 0.6s ease-out; }
+@keyframes trace-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.trace-marker { transition: transform 0.6s ease-in-out; }
+.trace-marker circle { fill: var(--navy); stroke: var(--sheet); stroke-width: 2; }
+.trace-marker text { font-size: 14px; font-weight: 700; fill: var(--on-dark); }
+.player { display: grid; margin-top: 12px; }
+.player-controls { position: relative; z-index: 1; display: flex; grid-area: 1 / 1; align-self: start; justify-self: start; gap: var(--space-2); }
+.button-play, .button-step { display: grid; place-items: center; width: var(--control-sm); height: var(--control-sm); padding: 0; border-radius: 2px; }
+.button-play svg, .button-step svg { width: 12px; height: 12px; fill: currentColor; }
+.button-play { color: var(--on-dark); background: var(--navy); border: 1px solid var(--navy); }
+.button-play:hover { background: var(--navy-hover); }
+.button-step { background: var(--sheet); border: 1px solid var(--rule); }
+.button-step:hover:not(:disabled) { border-color: var(--ink-soft); }
+.button-step:disabled { cursor: default; opacity: 0.5; }
+.player-status { display: grid; grid-area: 1 / 1; grid-template-rows: var(--control-sm) auto; row-gap: var(--space-1); }
+/* Texto auxiliar del recorrido: del tamaño de la leyenda y sin espacio reservado; ocupa solo lo que mide. */
+.player-status p:not(.player-z) { font-size: var(--text-sm); line-height: 1.4; }
+.player-z { align-self: center; justify-self: end; padding-left: 120px; text-align: right; font-size: var(--text-lg); font-weight: 600; font-variant-numeric: lining-nums; }
+.graph-side { display: grid; gap: var(--space-4); min-width: 0; }
+.graph-note { padding-left: 10px; border-left: 3px solid var(--amber); }
+.constraint-key { margin: 0; padding-left: 28px; font-size: var(--text-lg); font-variant-numeric: lining-nums; }
+.constraint-key li::marker { content: "(" counter(list-item) ")  "; }
+.row-optimal > * { font-weight: 600; background: var(--amber-soft); }
+/* Fila resaltada (al pasar por la fila o por su punto en el gráfico): se oscurece el fondo, sin borde. */
+.row-hover > * { background: var(--gray-wash); }
+.row-optimal.row-hover > * { background: var(--amber-hover); }
+.optimal-tag { font-size: var(--text-sm); color: var(--amber-deep); }

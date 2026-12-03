@@ -1,0 +1,25 @@
+/* Ajustes para pantallas angostas. */
+
+@media (max-width: 860px) {
+  .graph, .solution-tables { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .page { padding: 20px 16px 48px; }
+  .masthead .logo { font-size: 2rem; }
+  .model, .result-sheet { padding: 16px; }
+  .example-picker { flex-basis: 100%; }
+  .equations { grid-template-columns: max-content repeat(var(--variables), max-content) max-content max-content max-content; }
+  .row-add { grid-column: 1 / -1; }
+  .equations .row-label { grid-column: 1 / -1; justify-self: start; }
+  .subject-label { padding-left: 0; }
+  .row-empty { display: none; }
+  .more-menu, .model-corner { top: 8px; right: 8px; }
+  .model-corner .more-menu { top: auto; right: auto; }
+  .model-actions { flex-wrap: nowrap; gap: var(--space-4); }
+  .model-actions .button-main { flex: 1; padding: 8px 12px; }
+  .tabs button { padding: 8px 10px; }
+  .method-switch button { padding: 4px 10px; font-size: var(--text-sm); }
+  /* La leyenda ocupa el ancho completo en una sola línea para que la barra fija no tape tanto. */
+  .iteration-bar .color-key { gap: var(--space-1) var(--space-3); font-size: var(--text-xs); }
+}
