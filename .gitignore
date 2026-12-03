@@ -32,6 +32,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# Las plantillas sin secretos sí se suben
+!.env.example
 
 # vercel
 .vercel
@@ -107,3 +109,9 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+
+# Capturas de pantalla locales
+frontend/capturas-errores/
+
+# Workflow de despliegue local, fuera del repositorio
+.github/workflows/deploy.yaml
