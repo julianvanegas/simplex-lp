@@ -1,188 +1,108 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { Problem, SolveResponse } from "@/lib/contract";
-import { downloadProblem, parseProblemFile } from "@/lib/fileIO";
-import { API_URL, SolveError, examples, solveProblem } from "@/lib/solverClient";
-import {
-  draftToProblem,
-  emptyDraft,
-  parseDimension,
-  problemToDraft,
-  resizeDraft,
-  validateDraft,
-  type ProblemDraft,
-} from "@/lib/validation";
-import { ProblemForm } from "./ProblemForm";
-import { ResultsPanel } from "./ResultsPanel";
+import { useEffect, useRef, useState } from "react";
+import type { SolveError } from "@/lib/solverClient";
+import { draftToProblem } from "@/lib/validation";
+import { useProblemDraft } from "@/hooks/useProblemDraft";
+import { useSolver, type SolvedState } from "@/hooks/useSolver";
+import { formatRational } from "@/lib/numbers";
+import { Toast, ToastRegion } from "@/components/ui/Toasts";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
+import { Logo } from "@/components/ui/Logo";
+import { MathText } from "@/components/math/Math";
+import { ProblemForm } from "@/components/problem/ProblemForm";
+import { ResultsPanel } from "@/components/results/ResultsPanel";
+import { RobotIcon } from "@/components/ui/RobotIcon";
+
+const SOLVE_ERROR_TITLES: Record<SolveError["kind"], string> = {
+  unavailable: "No se pudo conectar con el servidor",
+  invalid: "No se pudo resolver el problema",
+  busy: "El servidor está recibiendo demasiadas solicitudes",
+  server: "No se pudo resolver el problema",
+};
 
 /** Mensaje claro para cada forma en que puede fallar el cálculo. */
-function SolveErrorNotice({ error }: { error: SolveError }) {
-  const notices: Record<SolveError["kind"], { title: string; body: string }> = {
-    unavailable: {
-      title: "No se pudo conectar con el servidor de cálculo",
-      body: `El problema está bien escrito, pero el servidor (${API_URL}) no respondió. Revisa que esté encendido y que tengas conexión. Los ejemplos guardados sí se pueden ver.`,
-    },
-    "not-ready": {
-      title: "El motor de cálculo todavía no está listo",
-      body: "El servidor respondió, pero aún no resuelve problemas nuevos. Mientras tanto, los ejemplos guardados se muestran con su resultado.",
-    },
-    invalid: {
-      title: "El servidor rechazó el problema",
-      body: error.message || "Revisa los datos del problema.",
-    },
-    server: {
-      title: "El servidor tuvo un error al resolver este problema",
-      body: error.message || "Intenta de nuevo. Si se repite, revisa la consola del backend.",
-    },
+function SolveErrorToast({ error, onClose }: { error: SolveError; onClose: () => void }) {
+  const bodies: Record<SolveError["kind"], string> = {
+    unavailable: "Revisa tu conexión e intenta de nuevo. Mientras tanto, puedes ver los ejemplos.",
+    invalid: error.message || "Revisa los datos del problema.",
+    busy: error.message || "Espera unos segundos e intenta de nuevo.",
+    server: error.message || "Intenta de nuevo más tarde.",
   };
-  const notice = notices[error.kind];
   return (
-    <section className="notice notice-error">
-      <h2>{notice.title}</h2>
-      <p>{notice.body}</p>
-    </section>
+    <Toast tone={error.kind === "busy" ? "info" : "error"} title={SOLVE_ERROR_TITLES[error.kind]} onClose={onClose}>
+      <p><MathText text={bodies[error.kind]} /></p>
+    </Toast>
   );
 }
 
-interface SolvedState {
-  problem: Problem;
-  response: SolveResponse;
+/** Frase corta que anuncia el lector de pantalla al terminar el cálculo; el panel completo no se lee solo. */
+function outcomeAnnouncement(loading: boolean, solved: SolvedState | null): string {
+  if (loading) return "Resolviendo…";
+  if (!solved) return "";
+  const { response } = solved;
+  if (response.status === "infeasible") return "Resultado: el problema no tiene solución factible.";
+  if (response.status === "unbounded") return "Resultado: el problema no está acotado.";
+  return response.solution ? `Solución óptima: Z = ${formatRational(response.solution.z, "fraction")}.` : "";
 }
 
 export function SimplexApp() {
-  const [draft, setDraft] = useState<ProblemDraft>(() => problemToDraft(examples[0].problem));
-  const [exampleId, setExampleId] = useState(examples[0].id);
-  const [showIssues, setShowIssues] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [solveError, setSolveError] = useState<SolveError | null>(null);
-  const [solved, setSolved] = useState<SolvedState | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const requestId = useRef(0);
+  const solver = useSolver();
+  const form = useProblemDraft(solver.reset);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  // El planteamiento se contrae al mostrar una solución; sin solución siempre está expandido.
+  const [formCollapsed, setFormCollapsed] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const { loading, error, solved } = solver;
 
-  const issues = useMemo(() => validateDraft(draft), [draft]);
-
+  // Al terminar el cálculo, el foco pasa al resultado para que el teclado y el lector de pantalla sigan ahí.
   useEffect(() => {
-    if (solved || solveError) resultsRef.current?.focus();
-  }, [solved, solveError]);
-
-  const resetOutcome = () => {
-    requestId.current += 1;
-    setLoading(false);
-    setSolved(null);
-    setSolveError(null);
-  };
-
-  const editDraft = (next: ProblemDraft) => {
-    const n = parseDimension(next.nText);
-    const m = parseDimension(next.mText);
-    const sized = resizeDraft(
-      next,
-      n ?? next.objective.length,
-      m ?? next.constraints.length,
-    );
-    setDraft(sized);
-    setExampleId("");
-    setFileError(null);
-    resetOutcome();
-  };
-
-  const loadExample = (id: string) => {
-    const example = examples.find((item) => item.id === id);
-    setExampleId(id);
-    setShowIssues(false);
-    setFileError(null);
-    resetOutcome();
-    if (example) setDraft(problemToDraft(example.problem));
-  };
-
-  const clear = () => {
-    setDraft(emptyDraft(draft.objective.length, draft.constraints.length, draft.sense));
-    setExampleId("");
-    setShowIssues(false);
-    setFileError(null);
-    resetOutcome();
-  };
-
-  const saveFile = () => {
-    setFileError(null);
-    if (issues.length > 0) {
-      // Solo se guardan problemas completos; se marcan los datos que faltan.
-      setShowIssues(true);
-      return;
-    }
-    downloadProblem(draftToProblem(draft), `${exampleId || "problema"}.json`);
-  };
-
-  const openFile = (text: string) => {
-    const result = parseProblemFile(text);
-    if (!result.ok) {
-      setFileError(result.message);
-      return;
-    }
-    setDraft(problemToDraft(result.problem));
-    setExampleId("");
-    setShowIssues(false);
-    setFileError(null);
-    resetOutcome();
-  };
+    if (solved) resultsRef.current?.focus();
+  }, [solved]);
 
   const solve = async () => {
-    setShowIssues(true);
-    resetOutcome();
-    if (issues.length > 0) return;
-    const problem = draftToProblem(draft);
-    const current = requestId.current;
-    setLoading(true);
-    try {
-      const response = await solveProblem(problem);
-      if (current === requestId.current) setSolved({ problem, response });
-    } catch (error) {
-      if (!(error instanceof SolveError)) throw error;
-      if (current === requestId.current) setSolveError(error);
-    } finally {
-      if (current === requestId.current) setLoading(false);
-    }
+    form.revealIssues();
+    solver.reset();
+    if (form.issues.length > 0) return;
+    if (await solver.solve(draftToProblem(form.draft))) setFormCollapsed(true);
   };
 
   return (
-    <div className="page">
-      <header className="masthead">
-        <h1 className="logo" aria-label="SimpleX LP">
-          <span aria-hidden="true">
-            Simple<span className="logo-x">X</span>
-            <span className="logo-box"><span>LP</span></span>
-          </span>
-        </h1>
-      </header>
+    <div className={assistantOpen ? "workspace workspace-split" : "workspace"}>
+      <ToastRegion>
+        <div className="page">
+          <header className="masthead">
+            <Logo />
+            <button
+              type="button"
+              className="assistant-toggle"
+              aria-controls="assistant-panel"
+              aria-expanded={assistantOpen}
+              onClick={() => setAssistantOpen((open) => !open)}
+            >
+              <RobotIcon />
+              Asistente IA
+            </button>
+          </header>
 
-      <main>
-        <ProblemForm
-          draft={draft}
-          exampleId={exampleId}
-          issues={issues}
-          showIssues={showIssues}
-          loading={loading}
-          fileError={fileError}
-          onSaveFile={saveFile}
-          onOpenFile={openFile}
-          onDraftChange={editDraft}
-          onExampleChange={loadExample}
-          onClear={clear}
-          onSolve={solve}
-        />
-
-        <div ref={resultsRef} tabIndex={-1} className="results-anchor" aria-live="polite">
-          {solveError && <SolveErrorNotice error={solveError} />}
-          {solved && (
-            <ResultsPanel
-              problem={solved.problem}
-              response={solved.response}
+          <main>
+            <ProblemForm
+              form={form}
+              loading={loading}
+              collapsed={solved !== null && formCollapsed}
+              onToggleCollapsed={solved ? () => setFormCollapsed((collapsed) => !collapsed) : undefined}
+              onSolve={solve}
             />
-          )}
+
+            <p className="visually-hidden" role="status">{outcomeAnnouncement(loading, solved)}</p>
+            <div ref={resultsRef} tabIndex={-1} className="results-anchor">
+              {solved && <ResultsPanel problem={solved.problem} response={solved.response} />}
+            </div>
+            {error && <SolveErrorToast error={error} onClose={solver.reset} />}
+          </main>
         </div>
-      </main>
+        <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} onProblemReady={form.loadProblem} />
+      </ToastRegion>
     </div>
   );
 }

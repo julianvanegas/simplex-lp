@@ -1,0 +1,35 @@
+/* Informe PDF. */
+
+.print-header { padding-bottom: 12px; }
+.print-header .logo { font-size: 1.75rem; }
+.print-section { margin-top: 28px; }
+.print-section > h2 { margin-bottom: 12px; padding-bottom: 4px; font-size: var(--text-2xl); border-bottom: 1px solid var(--sheet-line); }
+.print-problem p { margin: 4px 0; }
+.print-problem ol { margin: 4px 0; padding-left: 28px; }
+.print-problem li::marker { content: "(" counter(list-item) ")  "; }
+
+/* Exportar PDF: solo se imprime el informe con todas las secciones. */
+@media print {
+  @page { margin: 14mm; }
+  body { background: var(--sheet); }
+  .page { max-width: none; padding: 0; }
+  .masthead, .model, .results-bar, #result-panel, .iteration-nav, .player-controls { display: none !important; }
+  .iteration-bar { position: static; display: block; margin: 16px 0 0; padding: 0; border: 0; }
+  .bar-label { display: none; }
+  .corner-tip { display: none; }
+  .sheet { border: 0; }
+  .print-report { padding: 0; }
+  .print-section { break-before: page; }
+  /* El enunciado y la solución comparten la primera hoja. */
+  .print-section:nth-of-type(-n + 2) { break-before: auto; }
+  .iteration, .solution-block, .data-table, .notice { break-inside: avoid; }
+  /* El gráfico queda en la misma hoja que su título: el título no se separa de lo que sigue,
+     el dibujo no se parte y la tabla de vértices puede pasar a la hoja siguiente. */
+  .print-section > h2 { break-after: avoid; }
+  .graph { display: block; }
+  .graph figure { break-inside: avoid; }
+  .graph-side { margin-top: 16px; }
+  .table-scroll { overflow: visible; }
+  [data-fade-start], [data-fade-end] { mask-image: none; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

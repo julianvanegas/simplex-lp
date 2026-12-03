@@ -1,5 +1,6 @@
 /**
- * Contrato de datos entre el frontend y el futuro backend REST.
+ * Contrato de la API de cálculo (`POST /api/solve`), tal como lo publica su `/openapi.json`.
+ * La API es la dueña del contrato: si cambia, estos tipos se actualizan para seguirla.
  * Los valores viajan como racionales exactos en texto ("2/5", "-3", "0").
  */
 export type Rational = string;
@@ -73,6 +74,7 @@ export interface PivotDecision {
   firstOptimal?: boolean;
 }
 
+/** Qué se decidió en una iteración: pivotear, terminar en un óptimo, o detenerse por infactible o no acotado. */
 export type Decision =
   | PivotDecision
   | { type: "optimal"; alternateEntering?: string }
@@ -86,6 +88,10 @@ export type Decision =
       enteringTie: string[];
     };
 
+/**
+ * Operación de fila. `scale`: (target) ← factor × (source). `eliminate`: (target) ← (target) + factor × (source).
+ * La fila 0 es el renglón 0.
+ */
 export type RowOperation =
   | { kind: "scale"; target: number; source: number; factor: Rational }
   | { kind: "eliminate"; target: number; source: number; factor: BigMValue };
@@ -107,12 +113,12 @@ export interface Solution {
     lhs: Rational;
     relation: Relation;
     rhs: Rational;
-    kind: "holgura" | "exceso" | "igualdad";
+    kind: "slack" | "excess" | "equality";
     amount: Rational;
   }[];
 }
 
-/** En los rangos, null equivale al 1E+30 de Solver de Excel (sin límite). */
+/** En los rangos, null significa sin límite (el 1E+30 de Solver de Excel); la interfaz lo muestra como ∞. */
 export interface Sensitivity {
   variables: {
     name: string;
@@ -163,11 +169,15 @@ export type Graphical =
       status?: "optimal" | "infeasible" | "unbounded";
       multipleOptima?: boolean;
       viewBounds?: GraphViewBounds | null;
-      regionPolygon?: GraphPoint[];
-      cutPoints?: GraphPoint[];
+      /** Vértices de la región factible en orden; vacío si no hay región. */
+      regionPolygon: GraphPoint[];
+      cutPoints: GraphPoint[];
     };
 
-/** Simplex revisado (HU-11 y HU-17): todo se obtiene de B⁻¹, sin el tablero completo. */
+/** Método gráfico cuando el problema tiene 2 variables. */
+export type ApplicableGraphical = Extract<Graphical, { applicable: true }>;
+
+/** Iteración del simplex revisado: se calcula a partir de B⁻¹, sin el tablero completo. */
 export interface RevisedIteration {
   index: number;
   phase: "main" | "alternate";
@@ -188,39 +198,41 @@ export interface RevisedIteration {
   decision: Decision;
 }
 
-/** Resultado del simplex revisado frente al de la Gran M. */
-export interface MethodComparison {
+/** Lo que es igual en los dos métodos: resultado, solución e indicadores del recorrido. */
+interface MethodResult<I> {
   status: "optimal" | "infeasible" | "unbounded";
-  iterations: RevisedIteration[];
   solution: Solution | null;
+  degenerateIterations: number[];
+  cycleDetectedAt: number | null;
+  iterations: I[];
+}
+
+export type BigMResult = MethodResult<Iteration>;
+export type RevisedResult = MethodResult<RevisedIteration>;
+
+/** Comparación de los dos métodos; solo existe cuando los dos resolvieron el problema. */
+export interface MethodComparison {
   sameStatus: boolean;
   sameSolution: boolean;
   /** true si los dos métodos visitan las mismas bases en el mismo orden. */
   sameBases: boolean;
 }
 
+/**
+ * El resultado (estado, solución, sensibilidad) es el de la Gran M o, si falla, el del simplex revisado.
+ * Un método que falla llega en null, y con él la comparación.
+ */
 export interface SolveResponse {
   status: "optimal" | "infeasible" | "unbounded";
   multipleOptima: boolean;
   degenerate: boolean;
-  degenerateIterations: number[];
-  cycleDetectedAt: number | null;
   standardForm: StandardForm;
-  iterations: Iteration[];
   solution: Solution | null;
   alternateSolution: Solution | null;
   optimalRay: Rational[] | null;
   sensitivity: Sensitivity | null;
   graphical: Graphical;
-  /** Opcional: comparación con el simplex revisado (bonificación). */
-  revised?: MethodComparison | null;
-}
-
-export interface Example {
-  id: string;
-  title: string;
-  description: string;
-  source: string;
-  problem: Problem;
-  response: SolveResponse;
+  bigM: BigMResult | null;
+  revised: RevisedResult | null;
+  comparison: MethodComparison | null;
 }

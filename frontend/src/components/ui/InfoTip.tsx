@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 interface InfoTipProps {
   id: string;
   label: string;
-  text: string;
+  /** Texto del globo; puede llevar formato, como variables en letra de fórmula. */
+  text: ReactNode;
 }
 
 /**
@@ -41,7 +42,7 @@ export function InfoTip({ id, label, text }: InfoTipProps) {
     >
       <button
         type="button"
-        className="info-button"
+        className="icon-button info-button"
         aria-label={label}
         aria-describedby={id}
         onClick={() => setOpen(true)}

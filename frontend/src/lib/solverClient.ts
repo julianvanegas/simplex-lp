@@ -1,19 +1,28 @@
 import examplesFile from "@/data/examples.json";
-import type { Example, Problem, SolveResponse } from "./contract";
+import type { Problem, SolveResponse } from "./contract";
+import { isBusy, readDetail } from "./http";
+import { serviceUrl } from "./serviceUrls";
+
+/** Ejemplo de la app: el problema y la respuesta de la API guardada para mostrarlo sin llamarla. */
+export interface Example {
+  id: string;
+  title: string;
+  description: string;
+  problem: Problem;
+  response: SolveResponse;
+}
 
 export const examples = (examplesFile as unknown as { examples: Example[] }).examples;
-
-/** Dirección del backend. En producción se define NEXT_PUBLIC_API_URL al compilar. */
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 
 /** Un servidor gratuito dormido puede tardar casi un minuto en despertar. */
 const TIMEOUT_MS = 60_000;
 
-export type SolveErrorKind =
-  | "unavailable" // no hubo respuesta: servidor apagado, sin red o tiempo agotado
-  | "not-ready" // 501: el servidor responde pero el motor aún no está implementado
-  | "invalid" // 422: el servidor rechazó el problema
-  | "server"; // cualquier otro error del servidor
+/**
+ * Por qué no se pudo calcular: `unavailable`, sin respuesta (servidor apagado, sin red o tiempo agotado);
+ * `invalid`, 422 (el servidor rechazó el problema); `busy`, 429 o 503 (demasiadas solicitudes o servidor
+ * ocupado); `server`, cualquier otro error del servidor.
+ */
+export type SolveErrorKind = "unavailable" | "invalid" | "busy" | "server";
 
 /** El cálculo no se pudo hacer. `message` trae el detalle del servidor cuando lo hay. */
 export class SolveError extends Error {
@@ -51,45 +60,33 @@ export function storedResponse(problem: Problem): SolveResponse | null {
   return examples.find((example) => sameProblem(example.problem, problem))?.response ?? null;
 }
 
-async function readDetail(response: Response): Promise<string> {
-  try {
-    const body = await response.json();
-    return typeof body?.detail === "string" ? body.detail : "";
-  } catch {
-    return "";
-  }
-}
-
 /**
- * Punto único de acceso al cálculo: envía el problema a `POST /api/solve`.
+ * Punto único de acceso al cálculo.
  *
- * Mientras el motor no exista (501) o el servidor no responda, los problemas
- * que coinciden con un ejemplo guardado se siguen mostrando con su respuesta
- * guardada, para que la aplicación se pueda usar y presentar.
+ * Los ejemplos se resuelven con la respuesta guardada en `examples.json`, sin llamar al servidor.
+ * Los problemas propios, importados o del asistente IA se envían a `POST /api/solve`.
+ * Las respuestas guardadas se mantienen a mano: cuando cambia la API, hay que actualizarlas.
  */
 export async function solveProblem(problem: Problem): Promise<SolveResponse> {
+  const stored = storedResponse(problem);
+  if (stored) return stored;
+
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/api/solve`, {
+    response = await fetch(`${serviceUrl("solver")}/api/solve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(problem),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
-    const stored = storedResponse(problem);
-    if (stored) return stored;
     throw new SolveError("unavailable");
   }
 
   if (response.ok) return (await response.json()) as SolveResponse;
 
   const detail = await readDetail(response);
-  if (response.status === 501) {
-    const stored = storedResponse(problem);
-    if (stored) return stored;
-    throw new SolveError("not-ready", detail);
-  }
   if (response.status === 422) throw new SolveError("invalid", detail);
+  if (isBusy(response.status)) throw new SolveError("busy", detail);
   throw new SolveError("server", detail);
 }

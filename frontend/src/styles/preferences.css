@@ -1,0 +1,12 @@
+/* Preferencias del dispositivo: táctil y movimiento reducido. */
+
+/* En pantallas táctiles los controles compactos crecen para que sea fácil tocarlos. */
+@media (pointer: coarse) {
+  :root { --control-sm: var(--control-md); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .trace-line { animation: none; }
+  .trace-marker { transition: none; }
+}

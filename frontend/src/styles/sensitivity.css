@@ -1,0 +1,8 @@
+/* Análisis de sensibilidad. */
+
+.sensitivity { position: relative; display: grid; gap: var(--space-5); }
+/* Cada tabla va con su interpretación: título de sección, tabla e interpretación como subsección. */
+.sensitivity section { display: grid; gap: var(--space-2); }
+.sensitivity .sensitivity-group { gap: var(--space-3); }
+.sensitivity ul { margin: 0; padding-left: 20px; }
+.solver-table { min-width: 680px; }
