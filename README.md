@@ -1,86 +1,146 @@
 # SimpleX LP
 
-Aplicación web para resolver problemas de programación lineal por el **método de la Gran M**, mostrando el proceso completo: forma estándar, cada iteración del simplex, método gráfico y análisis de sensibilidad.
+Aplicación web que resuelve problemas de programación lineal por el método de la Gran M y por el simplex revisado, con el paso a paso de cada método, el método gráfico, el análisis de sensibilidad y la comparación entre los dos métodos.
 
-Proyecto del curso de Optimización, Universidad de Antioquia, 2026-2.
+## Contenido
 
-**Aplicación publicada:** _(se completa al desplegar)_
-**API publicada:** _(se completa al desplegar)_
+- [Funcionalidades](#funcionalidades)
+- [Arquitectura](#arquitectura)
+- [Tecnologías](#tecnologías)
+- [Requisitos](#requisitos)
+- [Configuración](#configuración)
+- [Ejecución](#ejecución)
+- [Pruebas](#pruebas)
+- [Despliegue](#despliegue)
+- [Colaboradores](#colaboradores)
 
-> El backend gratuito se duerme tras unos minutos sin uso. La primera vez puede tardar cerca de un minuto en responder; después responde de inmediato.
+## Funcionalidades
 
-## Funciones
+- Problemas de Max o Min con hasta 20 variables y 20 restricciones ≤, ≥ o =, con validación por campo.
+- Resolución por la Gran M y por el simplex revisado, con aritmética exacta.
+- Pestañas de resultados: Solución, Paso a paso (los dos métodos), Gráfico (dos variables), Sensibilidad y Comparación.
+- Detección de problemas infactibles, no acotados, con óptimos múltiples y degenerados.
+- Valores en fracciones o en decimales.
+- Importación y exportación del problema en JSON; exportación del paso a paso a PDF.
+- Asistente IA: asiste al usuario con el planteamiento del problema en lenguaje natural.
 
-- Problemas de Max o Min con hasta 20 variables y 20 restricciones de tipo ≤, ≥ o =, con lados derechos de cualquier signo. Se valida cada dato con mensajes claros.
-- Solución directa (solo el resultado) o paso a paso: forma estándar con holguras, excesos y artificiales, y en cada iteración la variable que entra, la prueba de la razón mínima, la que sale, el pivote y el tablero.
-- Valores exactos en fracciones o, si se prefiere, en decimales.
-- Método gráfico para dos variables: región factible, vértices con su valor de Z y recta de Z en el óptimo.
-- Análisis de sensibilidad: precios sombra, costos reducidos y rangos de los coeficientes y de los lados derechos.
-- Mensajes claros para problemas infactibles, no acotados, con óptimos múltiples o degenerados.
-- Exportar e importar problemas en archivos JSON, y exportar la solución paso a paso a PDF.
+## Arquitectura
 
-## Estructura
+Tres servicios independientes que se comunican por HTTP:
 
-| Carpeta | Contenido |
-|---|---|
-| `frontend/` | Interfaz en Next.js, React y TypeScript. Ver [frontend/README.md](frontend/README.md). |
-| `backend/` | API REST en Python con FastAPI y el motor de cálculo. Ver [backend/README.md](backend/README.md). |
-| `render.yaml` | Configuración del despliegue del backend en Render. |
+![Diagrama de componentes: el Frontend usa la API de cálculo del Solver y la API de formulación del Asistente IA; el Asistente IA usa Groq](docs/arquitectura.svg)
 
-El contrato de datos entre las dos partes está en `frontend/src/lib/contract.ts` y se replica en `backend/app/models.py`.
+```text
+.
+├── frontend/       Interfaz web (ver frontend/README.md)
+├── solver/         API de cálculo (ver solver/README.md)
+├── ai-assistant/   Asistente para el planteamiento del problema (ver ai-assistant/README.md)
+├── docs/           Diagramas
+└── compose.yaml    Orquestación de los tres servicios como contenedores
+```
+
+Detalle de cada servicio: [frontend](frontend/README.md), [Solver](solver/README.md) y [Asistente IA](ai-assistant/README.md).
+
+## Tecnologías
+
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![Podman](https://img.shields.io/badge/Podman-OCI-892CA0?logo=podman&logoColor=white)](https://podman.io)
+[![Groq](https://img.shields.io/badge/Groq-gpt--oss-F55036)](https://console.groq.com)
+
+- Frontend: Next.js 16, React 19 y TypeScript 5.
+- Solver: FastAPI y Pydantic 2.
+- Asistente IA: FastAPI, Pydantic 2 y los modelos `gpt-oss` de Groq.
+- Imágenes de contenedor OCI de los tres servicios, orquestadas con `compose.yaml` en Podman (recomendado) o Docker.
 
 ## Requisitos
 
-- Python 3.11 o superior
-- Node.js 20.9 o superior
+- Podman (recomendado) o Docker, con Compose.
+- Una clave de [Groq](https://console.groq.com), para el Asistente IA.
+- Sin contenedores: Python 3.11 o superior y Node.js 20.9 o superior.
 
-## Instalación y ejecución local
+## Configuración
 
-Se usan dos terminales, una para cada parte.
+Cada servicio se configura con variables de entorno, descritas en su README. `compose.yaml` pasa a cada contenedor su propio archivo: `solver/.env`, `ai-assistant/.env` y `frontend/.env.local`. Estas deben coincidir entre servicios:
 
-**1. Backend** (queda en `http://localhost:8000`):
+| Variable | Servicio | Valor |
+| --- | --- | --- |
+| `ALLOWED_ORIGINS` | Solver y Asistente IA | URL del frontend |
+| `SOLVER_URL` | Frontend | URL del Solver |
+| `ASSISTANT_URL` | Frontend | URL del Asistente IA |
 
-```bash
-cd backend
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# macOS / Linux
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload --port 8000
-```
+## Ejecución
 
-**2. Frontend** (queda en `http://localhost:3000`):
+Desde la raíz del repositorio:
 
 ```bash
-cd frontend
-npm install
-npm run dev
+cp solver/.env.example solver/.env
+cp ai-assistant/.env.example ai-assistant/.env    # y escribir AI_API_KEY
+cp frontend/.env.example frontend/.env.local
 ```
 
-Luego se abre `http://localhost:3000`.
+Con Podman (recomendado):
 
-> En Windows, si PowerShell muestra «running scripts is disabled on this system», use `npm.cmd` en lugar de `npm` (por ejemplo `npm.cmd run dev`).
+```bash
+podman compose up -d --build
+```
+
+Con Docker:
+
+```bash
+docker compose up -d --build
+```
+
+Aplicación en `http://localhost:3000`, Solver en `http://localhost:8000` y Asistente IA en `http://localhost:8001`.
+
+| Acción | Podman (recomendado) | Docker |
+| --- | --- | --- |
+| Ver los registros | `podman compose logs -f` | `docker compose logs -f` |
+| Detener y eliminar los contenedores | `podman compose down` | `docker compose down` |
+
+`podman compose` delega en un proveedor de Compose: `podman-compose` o `docker-compose`.
+
+Cada servicio también se ejecuta por separado, con o sin contenedor; los comandos están en su README: [frontend](frontend/README.md#ejecución), [Solver](solver/README.md#ejecución) y [Asistente IA](ai-assistant/README.md#ejecución).
+
+Sin el Asistente IA, la aplicación funciona y el chat queda sin servicio.
 
 ## Pruebas
 
 ```bash
-cd backend && pytest
+cd solver && pytest
+cd ai-assistant && pytest
 cd frontend && npm test
 ```
 
 ## Despliegue
 
-- **Backend en Render:** *New → Blueprint* y se elige este repositorio; `render.yaml` define el servicio. En sus variables de entorno, `ALLOWED_ORIGINS` lleva la URL del frontend.
-- **Frontend en Vercel:** se importa el repositorio con *Root Directory* `frontend` y la variable `NEXT_PUBLIC_API_URL` con la URL del backend.
+Cada servicio se despliega como contenedor, con la imagen construida desde su `Containerfile`, en cualquier plataforma que ejecute contenedores.
 
-Los dos se publican de nuevo automáticamente con cada cambio que entra a `main`.
+| Servicio | Contexto de construcción | Puerto del contenedor |
+| --- | --- | --- |
+| Solver | `solver/` | `PORT` (`8000` en la imagen) |
+| Asistente IA | `ai-assistant/` | `PORT` (`8000` en la imagen) |
+| Frontend | `frontend/` | `PORT` (`3000` en la imagen) |
 
-## Equipo
+Cada contenedor recibe las variables del `.env.example` de su servicio. Valores que cambian respecto a la ejecución local:
 
-| Integrante | Parte |
-|---|---|
-| _(nombre)_ | Motor de la Gran M |
-| Samuel Castaño | Sensibilidad, método gráfico y simplex revisado |
-| Julián Quintero | API, integración, interfaz y bonificaciones |
+| Servicio | Variables |
+| --- | --- |
+| Solver | `ALLOWED_ORIGINS` (URL pública del frontend) y, con un proxy inverso delante, `TRUSTED_PROXY_HOPS=1` |
+| Asistente IA | `AI_API_KEY`, `ALLOWED_ORIGINS` (URL pública del frontend) y, con un proxy inverso delante, `TRUSTED_PROXY_HOPS=1` |
+| Frontend | `SOLVER_URL` y `ASSISTANT_URL` (URL públicas de los servicios) |
+
+Si la plataforma asigna el puerto, se define `PORT` con ese valor.
+
+`compose.yaml` levanta los tres servicios en un mismo host con Podman o Docker, como en [Ejecución](#ejecución).
+
+## Colaboradores
+
+[![Contributors](https://img.shields.io/github/contributors/julianvanegas/simplex-lp)](https://github.com/julianvanegas/simplex-lp/graphs/contributors)
+
+<a href="https://github.com/julianvanegas/simplex-lp/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=julianvanegas/simplex-lp" alt="Colaboradores de SimpleX LP" />
+</a>
