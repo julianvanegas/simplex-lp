@@ -1,0 +1,35 @@
+name: simplex-lp
+
+services:
+  solver:
+    build:
+      context: ./solver
+      dockerfile: Containerfile
+    image: simplex-lp-solver:1.0.0
+    env_file: ./solver/.env
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  ai-assistant:
+    build:
+      context: ./ai-assistant
+      dockerfile: Containerfile
+    image: simplex-lp-ai-assistant:1.0.0
+    env_file: ./ai-assistant/.env
+    ports:
+      - "8001:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+    image: simplex-lp-frontend:1.0.0
+    env_file: ./frontend/.env.local
+    ports:
+      - "3000:3000"
+    depends_on:
+      - solver
+      - ai-assistant
+    restart: unless-stopped
