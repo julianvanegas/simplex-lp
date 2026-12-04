@@ -8,7 +8,7 @@
 }
 
 @media screen and (max-width: 560px) {
-  .page { padding: 20px 16px 48px; }
+  .page { padding: 20px 16px 8px; }
   .masthead .logo { font-size: 2rem; }
   .model, .result-sheet { padding: 16px; }
   .example-picker { flex-basis: 100%; }

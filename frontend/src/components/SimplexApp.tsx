@@ -13,6 +13,7 @@ import { MathText } from "@/components/math/Math";
 import { ProblemForm } from "@/components/problem/ProblemForm";
 import { ResultsPanel } from "@/components/results/ResultsPanel";
 import { RobotIcon } from "@/components/ui/RobotIcon";
+import { SiteFooter } from "@/components/ui/SiteFooter";
 
 const SOLVE_ERROR_TITLES: Record<SolveError["kind"], string> = {
   unavailable: "No se pudo conectar con el servidor",
@@ -100,6 +101,8 @@ export function SimplexApp() {
             </div>
             {error && <SolveErrorToast error={error} onClose={solver.reset} />}
           </main>
+
+          <SiteFooter />
         </div>
         <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} onProblemReady={form.loadProblem} />
       </ToastRegion>
